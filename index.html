@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#191d22">
+<title>Laboratorio Game - Carrozzeria</title>
+<meta name="claude:search" content="Videogame didattico in 3D in orizzontale: si sceglie auto e colore, poi una delle sei postazioni di carrozzeria, la parte e il tipo di danno. Si lavora sul solo pezzo in 3D, per livelli, a partire da un graffio da carteggiare. Simile a un gioco di officina.">
+<link rel="stylesheet" href="fonts/barlow.css?v=20261219.2">
+<link rel="stylesheet" href="css/libro.css?v=20261219.2">
+<link rel="stylesheet" href="css/style.css?v=20261219.2">
+<link rel="stylesheet" href="css/game.css?v=59">
+</head>
+<body>
+<div id="app"></div>
+
+<!-- NUCLEO -->
+<script src="js/core.js?v=20261226b.r2"></script>
+<script src="js/icons.js?v=20261219.2.r2"></script>
+<script src="js/vehicles.js?v=20261226d.8.r2"></script>
+<script src="js/viewer3d.js?v=y20.r2"></script>
+<script src="js/coins.js?v=20261219.2.r2"></script>
+<script src="js/case.js?v=20261219.2.r2"></script>
+<script src="js/ui.js?v=20261219.2.r2"></script>
+<script src="js/photos.js?v=20261219.2.r2"></script>
+<script src="js/path.js?v=20261219.2.r2"></script>
+<script src="js/map.js?v=20261219.2.r2"></script>
+<script src="js/quiz.js?v=20261226a.r2"></script>
+<!-- POSTAZIONI: una per file. Per aggiungerne una nuova basta un file che chiama LAB.defineStation({...}) -->
+<!-- DOMANDE DEI QUIZ: un file per postazione -->
+<script src="js/quiz/carteggiatura.js?v=20261219.2.r2"></script>
+<script src="js/quiz/pool-carteggiatura.min.js?v=1.r2"></script>
+<script src="js/quiz/pool2-carteggiatura.min.js?v=1.r2"></script>
+<script src="js/quiz/incartamento.js?v=20261219.2.r2"></script>
+<script src="js/quiz/pool-incartamento.min.js?v=1.r2"></script>
+<script src="js/quiz/pool2-incartamento.min.js?v=1.r2"></script>
+<script src="js/quiz/smontaggio.js?v=20261219.2.r2"></script>
+<script src="js/quiz/pool-smontaggio.min.js?v=1.r2"></script>
+<script src="js/quiz/pool2-smontaggio.min.js?v=1.r2"></script>
+<script src="js/quiz/lattoneria.js?v=20261219.2.r2"></script>
+<script src="js/quiz/pool-lattoneria.min.js?v=1.r2"></script>
+<script src="js/quiz/pool2-lattoneria.min.js?v=1.r2"></script>
+<script src="js/quiz/levabolli.js?v=20261219.2.r2"></script>
+<script src="js/quiz/pool-levabolli.min.js?v=1.r2"></script>
+<script src="js/quiz/pool2-levabolli.min.js?v=1.r2"></script>
+<script src="js/quiz/verniciatura.js?v=20261219.2.r2"></script>
+<script src="js/quiz/pool-verniciatura.min.js?v=1.r2"></script>
+<script src="js/quiz/pool2-verniciatura.min.js?v=1.r2"></script>
+<script src="js/quiz/detailing.js?v=1.r2"></script>
+<script src="js/quiz/pool2-detailing.min.js?v=1.r2"></script>
+<script src="js/quiz/detailing-p1.js?v=1.r2"></script>
+<script src="js/quiz/detailing-p2.js?v=1.r2"></script>
+<script src="js/quiz/detailing-p3.js?v=1.r2"></script>
+<script src="js/quiz/fix-detailing.js?v=1.r2"></script>
+<script src="js/quiz/fix-carteggiatura.js?v=1.r2"></script>
+<script src="js/quiz/fix-lattoneria.js?v=1.r2"></script>
+<script src="js/quiz/fix-levabolli.js?v=1.r2"></script>
+<script src="js/quiz/wrapping-data.js?v=1.r2"></script>
+<script src="js/quiz/wrapping.js?v=1.r2"></script>
+<script src="js/spray.js?v=20261219.2.r2"></script>
+<script src="js/procedure.js?v=20261219.2.r2"></script>
+<script src="js/stations/smontaggio.js?v=20261219.2"></script>
+<script src="js/stations/lattoneria.js?v=20261219.2"></script>
+<script src="js/stations/levabolli.js?v=20261219.2"></script>
+<script src="js/stations/carteggiatura.js?v=20261219.2"></script>
+<script src="js/stations/incartamento.js?v=20261219.2"></script>
+<script src="js/stations/verniciatura.js?v=20261219.2"></script>
+<!-- STRUMENTI DEL LABORATORIO -->
+<script src="js/tools.js?v=20261219.2.r2"></script>
+<script src="js/scenarios.js?v=20261219.2.r2"></script>
+<script src="js/didactic.js?v=20261219.2.r2"></script>
+<script src="js/quote.js?v=20261219.2.r2"></script>
+<script src="js/glossary.js?v=20261219.2.r2"></script>
+<script src="js/parts.js?v=2.r2"></script>
+<script src="js/libro-art.js"></script>
+<script src="js/libro-data.js?v=2.r2"></script>
+<script src="js/libro.js"></script>
+<script src="js/entrance.js?v=20261219.2.r2"></script>
+<script src="js/prof.js?v=20261219.2.r2"></script>
+<script src="js/choices.js?v=1.r2"></script>
+<script src="js/pool.js?v=3.r2"></script>
+<script src="js/pool-masc.js?v=2.r2"></script>
+<script src="js/pool-latt.js?v=2.r2"></script>
+<script src="js/fixright.js?v=1.r2"></script>
+<script src="js/game2.js?v=n21.r2"></script>
+<script src="js/game3.js?v=n15.r2"></script>
+<script src="js/game4.js?v=6.r2"></script>
+<script src="js/game5.js?v=n2.r2"></script>
+<script src="js/game6.js?v=n2.r2"></script>
+<script src="js/game7.js?v=16.r2"></script>
+<script src="js/game8.js?v=6.r2"></script>
+<script src="js/game9.js?v=5.r2"></script>
+<script src="js/game.js?v=n18.r2"></script>
+<script src="js/app.js?v=20261219.2.r2"></script>
+</body>
+</html>
