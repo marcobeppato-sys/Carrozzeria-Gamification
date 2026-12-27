@@ -971,9 +971,9 @@
         const mat = own(new THREE.ShaderMaterial({transparent:true, depthWrite:false, uniforms:{scale:{value:600}, size:{value:sizeM}},
           vertexShader:'attribute float alpha; attribute vec3 col; uniform float scale; uniform float size; varying float vA; varying vec3 vC; void main(){ vA = alpha; vC = col; vec4 mv = modelViewMatrix*vec4(position,1.); gl_Position = projectionMatrix*mv; gl_PointSize = max(2., size*scale/(-mv.z)); }',
           fragmentShader:'varying float vA; varying vec3 vC; void main(){ vec2 c = gl_PointCoord-.5; float d = length(c); if(d>.5 || vA<.01) discard; gl_FragColor = vec4(vC, vA*(1.-smoothstep(.32,.5,d))); }'}));
-        const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5; scene.add(pts);
+        const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 5+layers.length; scene.add(pts);
         const L = {pts, count:0, max:n,
-          add(p, nrm, a, c){ if(L.count>=n) return -1; const i = L.count++, q = p.clone().addScaledVector(nrm, .0035), cc = new THREE.Color(c||color);
+          add(p, nrm, a, c, lift){ if(L.count>=n) return -1; const i = L.count++, q = p.clone().addScaledVector(nrm, lift||.0035), cc = new THREE.Color(c||color);
             pos.set([q.x,q.y,q.z], i*3); alpha[i] = a==null ? 1 : a; col.set([cc.r,cc.g,cc.b], i*3);
             geo.setDrawRange(0, L.count); L.dirty(); return i; },
           setAlpha(i, a){ alpha[i] = a; geo.attributes.alpha.needsUpdate = true; draw(); },

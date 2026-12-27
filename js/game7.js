@@ -67,7 +67,7 @@
   /* ---------- STUDIO ---------- */
   G2.renderWrapping = function(cx, back){
     const {side, car, root} = cx;
-    let d = newDesign(), zi = 0, tab = 'colore';   // zi = -1: tutta l'auto
+    let d = newDesign(), zi = 0, tab = 'colore', studioOpen = false;   // zi = -1: tutta l'auto; studioOpen: lo Studio è la schermata attiva
     const prog = G2.wrapProg || {done:()=>false};
     const apply = ()=>{ try{ car.wrap(clone(d)); car.decals(d.decals||[]); }catch(e){} };
     const targets = ()=>zi<0 ? ZN.map((_,i)=>i).filter(i=>zAvail(car,i)) : [zi];
@@ -75,7 +75,7 @@
     const set = (k,v)=>{ targets().forEach(i=>{ d.zones[i][k] = v; d.zones[i].on = 1; }); apply(); draw(); };
 
     function menu(){
-      side.className = 'gm-side gm-det-menu';
+      studioOpen = false; side.className = 'gm-side gm-det-menu';
       side.innerHTML = '<header class="gs-head"><button class="gm-back" type="button">← postazioni</button><h2><i>'+LAB.icon('wrapping')+'</i>Wrapping</h2></header>'+
         '<div class="gm-big"><button type="button" data-a="studio"><b>🎨</b><span><strong>Progetta e applica</strong><small>Scegli pellicole e strisce in 3D, poi applicale sul pezzo</small></span><em>'+(prog.done('studio')?'⭐':'▶')+'</em></button>'+
         '<button type="button" data-a="garage"><b>🚘</b><span><strong>Le mie auto</strong><small>Le auto che hai creato tu</small></span><em>▶</em></button>'+
@@ -88,11 +88,11 @@
       return '<div class="wr-sw">'+COLORS.map(([n,c])=>'<button type="button" class="wr-c" data-k="'+key+'" data-c="'+c+'" title="'+esc(n)+'" aria-label="'+esc(n)+'" aria-pressed="'+(cur.toLowerCase()===c)+'" style="background:'+c+'"></button>').join('')+'</div>';
     }
     function studio(){
-      try{ sessionStorage.setItem('lab.wrapview','studio'); }catch(_){}
+      studioOpen = true; try{ sessionStorage.setItem('lab.wrapview','studio'); }catch(_){}
       side.className = 'gm-side wr-studio';
       const z = first(), fx = EFFECTS.find(e=>e[0]===z.pat)||EFFECTS[0];
       let h = '<header class="gs-head"><button class="gm-back" type="button">← wrapping</button><h2><i>'+LAB.icon('wrapping')+'</i>Studio</h2></header>';
-      h += '<div class="wr-zones" role="tablist">'+['Tutta l\'auto'].concat(ZN).map((n,i)=>'<button type="button" data-z="'+(i-1)+'" aria-pressed="'+(zi===i-1)+'"'+(i>0 && !zAvail(car,i-1) ? ' disabled class="gm-nopart" title="Questo pezzo non c\'è su questa auto"' : '')+'>'+esc(n)+'</button>').join('')+'</div>';
+      h += '<div class="wr-zones" role="tablist">'+['Tutta l\'auto'].concat(ZN).map((n,i)=>'<button type="button" data-z="'+(i-1)+'" aria-pressed="'+(zi===i-1)+'"'+(i>0 && !zAvail(car,i-1) ? ' disabled class="gm-nopart" title="Questo pezzo non c\'è su questa auto"' : '')+'>'+((i===0 ? ZN.some((_,k)=>d.zones[k].on && zAvail(car,k)) : d.zones[i-1].on) ? '● ' : '')+esc(n)+'</button>').join('')+'</div>';
       h += '<div class="wr-tabs">'+[['colore','🎨 Colore'],['effetto','✨ Effetto'],['finitura','🪞 Finitura'],['strisce','🏁 Strisce'],['dettagli','⚙ Dettagli']].map(([k,n])=>'<button type="button" data-t="'+k+'" aria-pressed="'+(tab===k)+'">'+n+'</button>').join('')+'</div>';
       h += '<div class="wr-body">';
       const allOn = targets().every(i=>d.zones[i].on);
@@ -116,9 +116,9 @@
       h += '</div><div class="wr-foot"><input class="wr-name" maxlength="28" placeholder="Nome della tua auto" value="'+esc(d.name)+'"><button class="gm-go wr-go" type="button">▶ APPLICA (PROVA PRATICA)</button></div>';
       side.innerHTML = h;
       side.querySelector('.gm-back').onclick = ()=>{ car.wrap(null); try{ car.decals([]); }catch(_){} menu(); };
-      side.querySelectorAll('[data-z]').forEach(b=>b.onclick = ()=>{ zi = +b.dataset.z; if(zi>=0){ try{ car.flash(ZID[zi][0]); }catch(_){} if(!d.zones[zi].on){ d.zones[zi].on = 1; apply(); } } studio(); });
+      side.querySelectorAll('[data-z]').forEach(b=>b.onclick = ()=>{ zi = +b.dataset.z; if(zi>=0){ try{ car.flash(ZID[zi][0]); }catch(_){} } studio(); });   // scegliere una zona NON applica la pellicola: lo fanno colore, effetto, finitura o il pulsante
       if(window.__wrPick) window.removeEventListener('lab:pick', window.__wrPick);
-      window.__wrPick = ev=>{ if(!side.isConnected || !side.classList.contains('wr-studio')) return; const i = ZID.findIndex(a=>a.includes(ev.detail)); if(i<0 || !zAvail(car,i)) return; zi = i; d.zones[i].on = 1; apply(); studio(); };
+      window.__wrPick = ev=>{ if(!studioOpen || !side.isConnected || !side.querySelector('.wr-zones')) return; const i = ZID.findIndex(a=>a.includes(ev.detail)); if(i<0 || !zAvail(car,i)) return; zi = i; try{ car.flash(ZID[i][0]); }catch(_){} studio(); };
       window.addEventListener('lab:pick', window.__wrPick);
       side.querySelectorAll('[data-t]').forEach(b=>b.onclick = ()=>{ tab = b.dataset.t; studio(); });
       side.querySelectorAll('.wr-c').forEach(b=>b.onclick = ()=>{ const k = b.dataset.k, c = b.dataset.c; if(k==='sc'){ d.stripe.color = c; apply(); studio(); } else set(k, c); });
@@ -136,6 +136,7 @@
     const draw = ()=>{ try{ studio(); }catch(e){ console.warn(e); } };
 
     function start(){
+      studioOpen = false; if(window.__wrPick){ window.removeEventListener('lab:pick', window.__wrPick); window.__wrPick = null; }
       const design = clone(d);
       G2.dpiGate(root, 'wrapping', ()=>G2.playWrap(cx, design, {again:()=>{ car.wrap(null); try{ car.decals([]); }catch(_){} menu(); }, saved:()=>{} }));
     }

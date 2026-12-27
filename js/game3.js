@@ -54,13 +54,17 @@
       if(FINC==='opaco'){ const g = (v[0]+v[1]+v[2])/3; return rgb2(v.map(x=>(x*.82+g*.18)*.92)); }
       const f = Math.random()<.08 ? 1.5 : .86+Math.random()*.3; return rgb2(v.map(x=>x*f+(f>1.4?20:0))); };
     const coat = (name, tip, o)=>({name, tip, layout:'full', enter(S){
-      const w = S.w, {ext} = w.frame, step = .026, items = [], col = o.col||mixCol||target;
-      const layer = w.dots(5200, col, .062), warn = w.dots(900, '#ff3b30', .035);
+      const w = S.w, {ext} = w.frame, step = .026, items = [];
+      /* il trasparente è incolore: si vede come una pellicola lucida e chiara sopra il colore scelto (versione schiarita del colore, non un'altra tinta) */
+      const clearCol = ()=>{ const v = hex2(mixCol||target); return rgb2(v.map(x=>x+(255-x)*.74)); };
+      const col = o.clear ? clearCol() : (o.col||mixCol||target);
+      w._coat = (w._coat||0)+1; const lift = .0035+Math.min(8, w._coat)*.0007;   // ogni mano sta un filo sopra la precedente: il colore copre il fondo, il lucido copre il colore
+      const layer = w.dots(5200, col, o.clear ? .074 : .062), warn = w.dots(900, '#ff3b30', .035);
       const P0 = patch(ext), reg = o.reg;   // reg: 'patch' (solo la zona), 'blend' (zona + sfumatura), assente = tutto il pannello
       if(reg){ const ring = w.dots(220, '#ffd60a', .03); for(let k=0;k<200;k++){ const t = k/200*Math.PI*2, sp = w.surface(P0.u+Math.cos(t)*P0.r, P0.v+Math.sin(t)*P0.r); if(sp) ring.add(sp.point, sp.normal, .95, '#ffd60a'); } }
       for(let a=-ext.u; a<=ext.u; a+=step) for(let b=-ext.v; b<=ext.v; b+=step){
         let f = 1; if(reg){ const d = Math.hypot(a-P0.u, b-P0.v); if(d>(reg==='blend' ? P0.r*1.6 : P0.r)) continue; if(reg==='blend' && d>P0.r) f = 1-(d-P0.r)/(P0.r*.6)*.75; }
-        const sp = w.surface(a+rnd(-.008,.008), b+rnd(-.008,.008)); if(!sp) continue; const j = layer.add(sp.point, sp.normal, 0, o.col ? col : shade(col)); if(j>=0) items.push({i:j, p:sp.point, n:sp.normal, coat:0, run:false, f}); }
+        const sp = w.surface(a+rnd(-.008,.008), b+rnd(-.008,.008)); if(!sp) continue; const j = layer.add(sp.point, sp.normal, 0, (o.col||o.clear) ? col : shade(col), lift); if(j>=0) items.push({i:j, p:sp.point, n:sp.normal, coat:0, run:false, f}); }
       const total = items.length||1; let covered = 0, runs = 0, last = null, fin = false;
       const R = {stretto:.04, medio:.062, largo:.085}[gun.fan];
       const spf = gun.spd<=15 ? 1.6 : gun.spd>=50 ? .55 : 1;
@@ -185,8 +189,8 @@
         S.choice({q:'Hai steso la base. Cosa fai ora?', o:[['Aspetto il tempo di evaporazione (flash-off) indicato dalla scheda, poi il trasparente',1,'Giusto: i solventi della base evaporano e il trasparente non rimane intrappolato.'],['Do subito il trasparente bagnato su bagnato senza aspettare',0,'No: i solventi restano intrappolati e compaiono bolle e opacità.'],['Passo la mano per vedere se è asciutta',0,'No: lasci impronte nella vernice fresca.'],['Soffio con aria compressa per asciugarla in fretta',0,'No: spostano la polvere e rovinano l\'aspetto della base.']]}, ()=>S.next()); }},
       {name:'Trasparente', layout:'wide', tip:'Dopo la base arriva il <b>trasparente</b>: lucentezza e protezione.', enter(S){
         S.choice({q:'Come prepari il trasparente?', o:[['Trasparente 2K con indurente nel rapporto della scheda tecnica, filtrato prima di versarlo nella pistola',1,'Giusto: il rapporto di catalisi e il filtro garantiscono durezza e niente impurità.'],['Lo uso puro, senza indurente',0,'No: senza indurente il trasparente non polimerizza e resta molle.'],['Aggiungo indurente a occhio',0,'No: il rapporto va pesato o misurato con la riga di miscelazione.'],['Lo verso nella pistola senza filtrarlo',0,'No: le impurità finiscono sul pezzo.']]}, ()=>S.next()); }},
-      coat('Trasparente · 1ª mano', 'Passa il <b>trasparente</b>: prima mano media. Tieni premuto e sovrapponi le passate.', {col:'#cfe4ff', cap:.4, gain:.3}),
-      coat('Trasparente · 2ª mano', 'Seconda mano di <b>trasparente</b>: più bagnata, per la lucentezza. Attenzione alle colature.', {col:'#cfe4ff', cap:.4, gain:.3}),
+      coat('Trasparente · 1ª mano', 'Passa il <b>trasparente</b>: è incolore, lo riconosci dal <b>riflesso lucido chiaro</b> che stende sul colore. Prima mano media: tieni premuto e sovrapponi le passate.', {clear:1, cap:.5, gain:.3}),
+      coat('Trasparente · 2ª mano', 'Seconda mano di <b>trasparente</b> (il riflesso lucido si fa più <b>pieno</b>): più bagnata, per la lucentezza. Attenzione alle colature.', {clear:1, cap:.5, gain:.3}),
       {name:'Cottura', layout:'wide', tip:'Ultimo passo in cabina: la <b>cottura</b>.', enter(S){
         S.choice({q:'Il trasparente è steso. Cosa fai prima di cuocere?', o:[['Aspetto il flash-off del trasparente, poi passo la cabina in modalità cottura',1,'Giusto: prima i solventi evaporano, poi si porta in temperatura.'],['Accendo subito la cottura al massimo',0,'No: troppo caldo troppo presto fa bolle (pinholes).'],['Apro la cabina e lascio asciugare all\'aria sul banco',0,'No: la polvere si attacca e i tempi sono lunghissimi.']]},
           ()=>dial(S, 'Cottura in cabina', [{label:'Temperatura', unit:'°C', v:40, step:5, min:20, max:100},{label:'Tempo', unit:'min', v:10, step:5, min:5, max:90}], v=>{ const r = []; if(v[0]<55) r.push('temperatura troppo bassa ('+v[0]+' °C): il trasparente non indurisce bene'); if(v[0]>70) r.push('temperatura troppo alta ('+v[0]+' °C): bolle e ingiallimento'); if(v[1]<25) r.push('tempo troppo breve ('+v[1]+' min): cottura incompleta'); if(v[1]>40) r.push('tempo troppo lungo ('+v[1]+' min): spreco e stress del pezzo'); return r; }, ()=>S.next())); }},
