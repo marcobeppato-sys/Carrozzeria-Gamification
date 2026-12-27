@@ -87,12 +87,17 @@
     function swatches(cur, key){
       return '<div class="wr-sw">'+COLORS.map(([n,c])=>'<button type="button" class="wr-c" data-k="'+key+'" data-c="'+c+'" title="'+esc(n)+'" aria-label="'+esc(n)+'" aria-pressed="'+(cur.toLowerCase()===c)+'" style="background:'+c+'"></button>').join('')+'</div>';
     }
+    /* si colora SOLO la zona scelta: cambiando zona, la precedente torna alla vernice originale (resta ricordato il suo colore) */
+    function pickZone(i){
+      zi = i; if(zi>=0){ try{ car.flash(ZID[zi][0]); }catch(_){} }
+      ZN.forEach((_,k)=>{ d.zones[k].on = 0; }); targets().forEach(k=>{ d.zones[k].on = 1; });
+      apply(); studio(); }
     function studio(){
       studioOpen = true; try{ sessionStorage.setItem('lab.wrapview','studio'); }catch(_){}
       side.className = 'gm-side wr-studio';
       const z = first(), fx = EFFECTS.find(e=>e[0]===z.pat)||EFFECTS[0];
       let h = '<header class="gs-head"><button class="gm-back" type="button">← wrapping</button><h2><i>'+LAB.icon('wrapping')+'</i>Studio</h2></header>';
-      h += '<div class="wr-zones" role="tablist">'+['Tutta l\'auto'].concat(ZN).map((n,i)=>'<button type="button" data-z="'+(i-1)+'" aria-pressed="'+(zi===i-1)+'"'+(i>0 && !zAvail(car,i-1) ? ' disabled class="gm-nopart" title="Questo pezzo non c\'è su questa auto"' : '')+'>'+((i===0 ? ZN.some((_,k)=>d.zones[k].on && zAvail(car,k)) : d.zones[i-1].on) ? '● ' : '')+esc(n)+'</button>').join('')+'</div>';
+      h += '<div class="wr-zones" role="tablist">'+['Tutta l\'auto'].concat(ZN).map((n,i)=>'<button type="button" data-z="'+(i-1)+'" aria-pressed="'+(zi===i-1)+'"'+(i>0 && !zAvail(car,i-1) ? ' disabled class="gm-nopart" title="Questo pezzo non c\'è su questa auto"' : '')+'>'+((i===0 ? ZN.every((_,k)=>!zAvail(car,k) || d.zones[k].on) : d.zones[i-1].on) ? '● ' : '')+esc(n)+'</button>').join('')+'</div>';
       h += '<div class="wr-tabs">'+[['colore','🎨 Colore'],['effetto','✨ Effetto'],['finitura','🪞 Finitura'],['strisce','🏁 Strisce'],['dettagli','⚙ Dettagli']].map(([k,n])=>'<button type="button" data-t="'+k+'" aria-pressed="'+(tab===k)+'">'+n+'</button>').join('')+'</div>';
       h += '<div class="wr-body">';
       const allOn = targets().every(i=>d.zones[i].on);
@@ -116,9 +121,9 @@
       h += '</div><div class="wr-foot"><input class="wr-name" maxlength="28" placeholder="Nome della tua auto" value="'+esc(d.name)+'"><button class="gm-go wr-go" type="button">▶ APPLICA (PROVA PRATICA)</button></div>';
       side.innerHTML = h;
       side.querySelector('.gm-back').onclick = ()=>{ car.wrap(null); try{ car.decals([]); }catch(_){} menu(); };
-      side.querySelectorAll('[data-z]').forEach(b=>b.onclick = ()=>{ zi = +b.dataset.z; if(zi>=0){ try{ car.flash(ZID[zi][0]); }catch(_){} } studio(); });   // scegliere una zona NON applica la pellicola: lo fanno colore, effetto, finitura o il pulsante
+      side.querySelectorAll('[data-z]').forEach(b=>b.onclick = ()=>pickZone(+b.dataset.z));
       if(window.__wrPick) window.removeEventListener('lab:pick', window.__wrPick);
-      window.__wrPick = ev=>{ if(!studioOpen || !side.isConnected || !side.querySelector('.wr-zones')) return; const i = ZID.findIndex(a=>a.includes(ev.detail)); if(i<0 || !zAvail(car,i)) return; zi = i; try{ car.flash(ZID[i][0]); }catch(_){} studio(); };
+      window.__wrPick = ev=>{ if(!studioOpen || !side.isConnected || !side.querySelector('.wr-zones')) return; const i = ZID.findIndex(a=>a.includes(ev.detail)); if(i<0 || !zAvail(car,i)) return; pickZone(i); };
       window.addEventListener('lab:pick', window.__wrPick);
       side.querySelectorAll('[data-t]').forEach(b=>b.onclick = ()=>{ tab = b.dataset.t; studio(); });
       side.querySelectorAll('.wr-c').forEach(b=>b.onclick = ()=>{ const k = b.dataset.k, c = b.dataset.c; if(k==='sc'){ d.stripe.color = c; apply(); studio(); } else set(k, c); });
