@@ -87,6 +87,13 @@
     function swatches(cur, key){
       return '<div class="wr-sw">'+COLORS.map(([n,c])=>'<button type="button" class="wr-c" data-k="'+key+'" data-c="'+c+'" title="'+esc(n)+'" aria-label="'+esc(n)+'" aria-pressed="'+(cur.toLowerCase()===c)+'" style="background:'+c+'"></button>').join('')+'</div>';
     }
+    /* il tocco sull'auto può cadere su maniglia, vetro, modanatura, montante, faro...: li si ricollega al pezzo che il giocatore intende (portiera, tetto, paraurti) */
+    const ALIAS = {handle:['door'], rhandle:['door'], glass:['door'], rglass:['door'], trim:['door'], quarterglass:['rear','door'], pillar:['roof','door'], windshield:['hood','roof'], rearwindow:['tailgate','roof','bumperR'], headlight:['bumperF'], taillight:['bumperR'], sill:['sill']};
+    function zoneOfPick(id){
+      const sd = /_l$/.test(id) ? '_l' : '', b = String(id).replace(/_l$/,'');
+      let i = ZID.findIndex(a=>a.includes(id)); if(i>=0 && zAvail(car,i)) return i;
+      for(const c of (ALIAS[b]||[])){ i = ZID.findIndex(a=>a.includes(c+sd) || a.includes(c)); if(i>=0 && zAvail(car,i)) return i; }
+      return -1; }
     /* si colora SOLO la zona scelta: cambiando zona, la precedente torna alla vernice originale (resta ricordato il suo colore) */
     function pickZone(i){
       zi = i; if(zi>=0){ try{ car.flash(ZID[zi][0]); }catch(_){} }
@@ -123,7 +130,7 @@
       side.querySelector('.gm-back').onclick = ()=>{ car.wrap(null); try{ car.decals([]); }catch(_){} menu(); };
       side.querySelectorAll('[data-z]').forEach(b=>b.onclick = ()=>pickZone(+b.dataset.z));
       if(window.__wrPick) window.removeEventListener('lab:pick', window.__wrPick);
-      window.__wrPick = ev=>{ if(!studioOpen || !side.isConnected || !side.querySelector('.wr-zones')) return; const i = ZID.findIndex(a=>a.includes(ev.detail)); if(i<0 || !zAvail(car,i)) return; pickZone(i); };
+      window.__wrPick = ev=>{ if(!studioOpen || !side.isConnected || !side.querySelector('.wr-zones')) return; const i = zoneOfPick(ev.detail); if(i<0) return; pickZone(i); };
       window.addEventListener('lab:pick', window.__wrPick);
       side.querySelectorAll('[data-t]').forEach(b=>b.onclick = ()=>{ tab = b.dataset.t; studio(); });
       side.querySelectorAll('.wr-c').forEach(b=>b.onclick = ()=>{ const k = b.dataset.k, c = b.dataset.c; if(k==='sc'){ d.stripe.color = c; apply(); studio(); } else set(k, c); });

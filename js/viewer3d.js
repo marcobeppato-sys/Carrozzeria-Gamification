@@ -47,16 +47,16 @@
       return 'pillar'+side;
     }
     if(mat==='Paint' && p.y>1.58 && ax<0.8 && p.z>-2.05 && p.z<0.68) return 'roof';
-    if(mat==='Paint' && p.z>1.16 && p.y>0.96 && ax<0.8) return 'hood';
+    if(mat==='Paint' && p.z>1.16 && p.y>0.96 && ax<(ZB.hoodAx||0.8)) return 'hood';
     if(p.z>2.0 && p.y<1.02) return 'bumperF';
     if(p.z<-2.0 && p.y<1.06) return 'bumperR';
-    if(ax>0.7){
+    if(ax>(ZB.sideAx||0.7)){
       const DT = ZB.doorTop || 1.14, YL = ZB.sillTop ? ZB.sillTop-0.04 : 0.32;   // quota alta della fiancata (la Innova: 1.14; auto basse o con portiera alta la hanno diversa)
       if(p.y>1.06 && p.y<1.62 && p.z>-2.0 && p.z<1.15 && mat!=='Paint') return 'pillar'+side;
       if(!ZB.noHandle && p.y>0.97 && p.y<1.10 && ((p.z>-0.08 && p.z<0.21) || (p.z>-1.16 && p.z<-0.88))) return 'handle'+side;   // posizioni misurate sulle maniglie vere (anteriore e posteriore)
       if(p.y>DT-0.11 && p.y<DT && p.z>-1.75 && p.z<1.1) return 'trim'+side;
       if(p.y<(ZB.sillTop||0.4) && p.z>-1.1 && p.z<1.15) return 'sill'+side;
-      if(p.z>=ZB.fenderF && p.y>YL && p.y<DT) return 'fender'+side;          // bordo anteriore reale della portiera: z ≈ 0.92-1.00
+      if(p.z>=ZB.fenderF && p.y>YL && p.y<(ZB.fenderTop||DT)) return 'fender'+side;          // bordo anteriore reale della portiera: z ≈ 0.92-1.00
       if(p.z>=ZB.doorR && p.z<ZB.fenderF && p.y>YL && p.y<DT) return 'door'+side;   // bordo posteriore reale: z ≈ -0.07/-0.12
       if(p.z<ZB.doorR && p.z>-2.05 && p.y>YL && p.y<DT) return 'rear'+side;
       if(p.y>=DT && p.z>-2.0 && p.z<1.15) return 'pillar'+side;
@@ -91,7 +91,7 @@
   function heroPart(id, p){
     if(!id) return null;
     let base = id.replace(/_l$/,'');
-    if(base==='rear' && p.z>-0.9) base = 'rdoor';
+    if(base==='rear' && p.z>-0.9 && !ZB.twoDoor) base = 'rdoor';   // auto a due porte: dietro la portiera c'è il parafango posteriore
     else if((base==='glass' || base==='handle') && p.z<0.18) base = 'r'+base;
     const h = HERO[base];
     return h ? base+(h[1] && p.x>0 ? '_l' : '') : null;
@@ -1065,8 +1065,8 @@
       dent(){ applyDent(); applyStucco(); }, paint(){ applyPaint(); draw(); }, wrap:applyWrap, decals:setDecals, snapshot, work,
       stucco:applyStucco, coat:applyCoat, cover, clearCovers, show, home,
       focus,
-      hasPart(id){ try{ if((veh.skip||[]).includes(id)) return false; const t = triangles()[id]; if(!t) return false; const n = t.reduce((a,e)=>a+(e[0].userData.kind==='body' ? e[1].length/3 : 0), 0), any = t.some(e=>e[1].length); if(/^fender(_l)?$/.test(id)) return n>=400 && ['toyota-innova','honda-civic','audi-a3-sedan'].includes(veh.id);   // gli altri modelli hanno il parafango fuso con il resto della scocca
-          if(/^rear(_l)?$/.test(id)) return n>=400 && veh.id==='toyota-innova';
+      hasPart(id){ try{ if((veh.skip||[]).includes(id)) return false; const t = triangles()[id]; if(!t) return false; const n = t.reduce((a,e)=>a+(e[0].userData.kind==='body' ? e[1].length/3 : 0), 0), any = t.some(e=>e[1].length); if(/^fender(_l)?$/.test(id)) return n>=(veh.id==='black-car' ? 30 : 400) && ['toyota-innova','honda-civic','audi-a3-sedan','black-car'].includes(veh.id);   // gli altri modelli hanno il parafango fuso con il resto della scocca
+          if(/^rear(_l)?$/.test(id)) return n>=(veh.id==='black-car' ? 30 : 400) && ['toyota-innova','black-car'].includes(veh.id);
           return any; }catch(_){ return true; } },
       partStat(id){ const T = partTris(id), out = {n:T.length}; if(!T.length) return out; const zs = [], ys = [], xs = []; T.forEach(t=>{ const c = V((t[0]+t[3]+t[6])/3,(t[1]+t[4]+t[7])/3,(t[2]+t[5]+t[8])/3), r = toRef(c); zs.push(r.z); ys.push(r.y); xs.push(r.x); });
           const q = (a,f)=>{ a.sort((x,y)=>x-y); return +a[Math.min(a.length-1, Math.floor(f*a.length))].toFixed(2); }; return {n:T.length, z:[q(zs,.02),q(zs,.5),q(zs,.98)], y:[q(ys,.02),q(ys,.5),q(ys,.98)], x:[q(xs,.02),q(xs,.5),q(xs,.98)]}; },
