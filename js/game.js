@@ -294,11 +294,11 @@
           if(last && last.distanceTo(h.point)<.005) return; last = h.point;
           if(!t0) t0 = performance.now();
           /* si carteggia a cerchi: una passata dritta lungo il segno toglie poco */
-          hist.push(h.point.clone()); if(hist.length>12) hist.shift();
-          let k = 1; if(hist.length>=8){ let L = 0, D = 0, pv = null; const cs = hist[0].clone().set(0,0,0); for(let a=1;a<hist.length;a++){ L += hist[a].distanceTo(hist[a-1]); const v = hist[a].clone().sub(hist[a-1]); if(pv && v.length()>1e-5 && pv.length()>1e-5) cs.add(pv.clone().cross(v).multiplyScalar(1/(v.length()*pv.length()))); pv = v; } for(let a=0;a<hist.length;a++) for(let b=a+1;b<hist.length;b++) D = Math.max(D, hist[a].distanceTo(hist[b])); k = ((L/Math.max(D,1e-4))>=1.3 || cs.length()>=.8) ? 1 : .22; }
-          if(k<1) linear++; else linear = 0;
+          hist.push(h.point.clone()); if(hist.length>16) hist.shift();
+          let k = .03; if(hist.length>=9){ let L = 0, D = 0, pv = null; const cs = hist[0].clone().set(0,0,0); for(let a=1;a<hist.length;a++){ L += hist[a].distanceTo(hist[a-1]); const v = hist[a].clone().sub(hist[a-1]); if(pv && v.length()>1e-5 && pv.length()>1e-5) cs.add(pv.clone().cross(v).multiplyScalar(1/(v.length()*pv.length()))); pv = v; } for(let a=0;a<hist.length;a++) for(let b=a+1;b<hist.length;b++) D = Math.max(D, hist[a].distanceTo(hist[b])); k = D<.012 ? .03 : Math.max(.03, Math.min(1, (cs.length()-.8)/1.0)); }   /* conta solo il movimento che GIRA (somma delle curve nello stesso verso): una linea dritta o un avanti-e-indietro tolgono quasi niente */
+          if(k<.5) linear++; else linear = 0;
           const near = touch(h.point, k);
-          if(near && k<1 && linear>=14) warnOut('Fai dei cerchi con la carta, non solo una linea lungo il segno.');
+          if(near && k<.5 && linear>=10) warnOut('Fai dei cerchi con la carta: passare dritto sul segno non lo toglie.');
           if(near && eff.bad){ wrong++; warnOut('Con questa carta o strumento rovini il pezzo: cambia la scelta.'); trail.add(h.point, h.normal, .6, '#c0392b'); }
           else if(near){ trail.add(h.point, h.normal, .35, '#aab3bd'); }
           else { wrong++; warnOut('Sei fuori dalla zona da lavorare.'); trail.add(h.point, h.normal, .6, '#c0392b'); }
