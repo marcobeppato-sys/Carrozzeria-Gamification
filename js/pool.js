@@ -172,7 +172,8 @@
     try{ seen = LAB.store.get(LAB.key(k), []) || []; }catch(_){}
     let left = all.filter(r=>!seen.includes(r[0]));
     if(left.length<n){ seen = []; left = all.slice(); }
-    const pick = shuffle(left).slice(0, n); seen = seen.concat(pick.map(r=>r[0]));
+    const lenOk = r=>r[1].length <= Math.max(r[2].length, r[3].length)*1.08;   // la giusta non deve essere la più lunga
+    const pick = shuffle(left.filter(lenOk)).concat(shuffle(left.filter(r=>!lenOk(r)))).slice(0, n); seen = seen.concat(pick.map(r=>r[0]));
     try{ LAB.store.set(LAB.key(k), seen); }catch(_){}
     return pick.map(toQ);
   };

@@ -46,10 +46,12 @@
     function start(li){
       const lv = cfg.levels[li];
       /* 20 domande non ancora viste dal bacino del livello; a bacino finito si ricomincia */
-      const pool = lv.questions.filter((x,i,a)=>a.findIndex(y=>y.q===x.q)===i), sk = LAB.key('lab.qseen.'+cfg.stationId+'.'+lv.id);
+      const KQ = x=>x.q+'|'+x.o[x.a], pool = lv.questions.filter((x,i,a)=>a.findIndex(y=>KQ(y)===KQ(x))===i), sk = LAB.key('lab.qseen.'+cfg.stationId+'.'+lv.id);
       let seen = []; try{ seen = store.get(sk) || []; }catch(_){}
-      let left = pool.filter(x=>!seen.includes(x.q)); if(left.length<20){ seen = []; left = pool; }
-      const pick = shuffle(left).slice(0, 20); try{ store.set(sk, seen.concat(pick.map(x=>x.q)).slice(-600)); }catch(_){}
+      let left = pool.filter(x=>!seen.includes(KQ(x))); if(left.length<20){ seen = []; left = pool; }
+      /* la risposta giusta non deve essere riconoscibile dalla lunghezza: prima le domande con opzioni di lunghezza simile */
+      const lenOk = x=>{ const r = x.o[x.a].length, w = Math.max(...x.o.filter((_,i)=>i!==x.a).map(t=>t.length)); return r <= w*1.08; };
+      const pick = shuffle(left.filter(lenOk)).concat(shuffle(left.filter(x=>!lenOk(x)))).slice(0, 20); try{ store.set(sk, seen.concat(pick.map(KQ)).slice(-600)); }catch(_){}
       const qs = pick.map(q=>{
         const opts = shuffle(q.o.map((t,i)=>({t:t, ok:i===q.a})));
         return {q:q.q, e:q.e, opts:opts, pick:null};

@@ -78,6 +78,8 @@
     const cand = [];
     for(let a=-ext.u; a<=ext.u; a+=step) for(let b=-ext.v; b<=ext.v; b+=step){
       const sp = w.surface(a+rnd(-.01,.01), b+rnd(-.01,.01)); if(!sp) continue; cand.push({a, b, sp}); }
+    /* solo la faccia esterna: sotto, dietro e dentro il pezzo non si arriva con il dito */
+    { const dir = w.frame && w.frame.dir; if(dir){ const front = cand.filter(q=>q.sp.normal.dot(dir) > .2); if(front.length>=30){ cand.length = 0; front.forEach(q=>cand.push(q)); } } }
     let keep = cand;
     if(o.zone && o.zone.length && cand.length){   /* solo la zona lavorata: attorno ai colpi (tondi e linee) */
       let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; cand.forEach(q=>{ a0 = Math.min(a0,q.a); a1 = Math.max(a1,q.a); b0 = Math.min(b0,q.b); b1 = Math.max(b1,q.b); });
@@ -221,11 +223,11 @@
       if(o.twoHand!==false){ if(W.lock) W.lock(true); cv.style.touchAction = 'none';
         /* gesti: striscia a sinistra = gira il pezzo · due dita sul pezzo = zoom · un dito sul pezzo = lavora */
         
-        const showHint = ()=>{ if(!alive) return; if(root.querySelector('.pq')){ setTimeout(showHint, 500); return; } const hint = LAB.el('div','wr-hint'); hint.innerHTML = 'Striscia a <b>sinistra</b>: gira il pezzo &nbsp;·&nbsp; <b>due dita</b>: zoom e sposta &nbsp;·&nbsp; <b>un dito</b> sul pezzo: lavora'; stage.appendChild(hint); setTimeout(()=>hint.classList.add('off'), 9000); setTimeout(()=>hint.remove(), 10000); }; showHint();
+        const showHint = ()=>{ if(!alive) return; if(root.querySelector('.pq')){ setTimeout(showHint, 500); return; } const hint = LAB.el('div','wr-hint'); hint.innerHTML = 'Trascina <b>fuori dal pezzo</b> (o ✋ Gira): gira il pezzo &nbsp;·&nbsp; <b>due dita</b>: zoom e sposta &nbsp;·&nbsp; <b>un dito</b> sul pezzo: lavora'; stage.appendChild(hint); setTimeout(()=>hint.classList.add('off'), 9000); setTimeout(()=>hint.remove(), 10000); }; showHint();
         const inStrip = e=>{ const r = cv.getBoundingClientRect(); return e.clientX - r.left < r.width*.3; };
         const pinchHands = ()=>[...hands.values()].filter(q=>q.role==='pinch');
         cv.addEventListener('pointerdown', e=>{ if(e.button!==0 || mode!=='work') return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-          const hd = {x:e.clientX, y:e.clientY, role: (inStrip(e) || !W.pick(e)) ? 'rot' : 'work'};
+          const hd = {x:e.clientX, y:e.clientY, role: !W.pick(e) ? 'rot' : 'work'};
           { const w0 = [...hands.values()].find(q=>q.role==='work' || q.role==='rot');
             if(w0){ w0.role = 'pinch'; hd.role = 'pinch'; down = false; pinchD = Math.hypot(hd.x-w0.x, hd.y-w0.y); pinchM = [(hd.x+w0.x)/2, (hd.y+w0.y)/2]; }
             else if(hd.role==='work'){ down = true; if(!keepPanel) work.classList.remove('open'); if(onMove && W){ const h = W.pick(e); if(h) onMove(h, e); } } }
@@ -255,7 +257,7 @@ LAB.gestures = function(cv, W, h){
   const inStrip = e=>{ const r = cv.getBoundingClientRect(); return e.clientX - r.left < r.width*.3; };
   const ph = ()=>[...hands.values()].filter(q=>q.role==='pinch');
   cv.addEventListener('pointerdown', e=>{ if(e.button!==0 || !h.active()) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-    const hd = {x:e.clientX, y:e.clientY, role: (inStrip(e) || !W.pick(e)) ? 'rot' : 'work'};
+    const hd = {x:e.clientX, y:e.clientY, role: !W.pick(e) ? 'rot' : 'work'};
     { const w0 = [...hands.values()].find(q=>q.role==='work' || q.role==='rot');
       if(w0){ if(w0.role==='work') h.end(e); w0.role = 'pinch'; hd.role = 'pinch'; pinchD = Math.hypot(hd.x-w0.x, hd.y-w0.y); pinchM = [(hd.x+w0.x)/2, (hd.y+w0.y)/2]; } else if(hd.role==='work') h.start(e); }
     hands.set(e.pointerId, hd); }, true);
