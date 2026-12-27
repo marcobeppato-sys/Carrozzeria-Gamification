@@ -116,7 +116,7 @@
       S.html('<h3>Che carta usi?</h3><div class="det-tools">'+T.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-fb"></p>');
       let go = false;
       S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ if(go) return; const id = b.dataset.id, f = S.panel.querySelector('.gm-fb');
-        if(o.ok.includes(id)){ go = true; f.className = 'gm-fb ok'; f.textContent = 'Giusto.'; setTimeout(()=>S.wipe({title:o.title, hint:o.hint, color:o.color||'#a9aeb4'}, ()=>S.next()), 700); }
+        if(o.ok.includes(id)){ go = true; f.className = 'gm-fb ok'; f.textContent = 'Giusto.'; setTimeout(()=>S.wipe({title:o.title, hint:o.hint, color:o.color||'#a9aeb4', zone:curDents}, ()=>S.next()), 700); }
         else { S.mistake(why[id]); f.className = 'gm-fb bad'; f.textContent = why[id]; } }); }});
 
     const clean = {name:'Pulisci', tip:'Prima di lavorare il pezzo va <b>pulito</b>: si vede meglio il danno. Ci sono i <b>DPI</b>: guanti, occhiali e cuffie.', layout:'wide', enter(S){
@@ -129,19 +129,20 @@
     /* posizioni diverse sul pezzo, ben distanziate */
     const spread = (n, sep)=>{ const out = []; let tries = 0; while(out.length<n && tries++<400){ const q = {x:rnd(-.36,.36), y:rnd(-.3,.3)}; if(out.every(o=>Math.hypot(o.x-q.x, (o.y-q.y)*1.3)>sep)) out.push(q); } return out; };
     const line = (c, len, r, depth)=>{ const an = rnd(0,Math.PI), dx = Math.cos(an)*len/2, dy = Math.sin(an)*len/2*.8; return {x:c.x-dx, y:c.y-dy, x2:c.x+dx, y2:c.y+dy, r, depth, rim:depth*.5}; };
-    const sandBefore = sandStep({name:'Carteggia la zona', title:'Carteggia la zona del colpo', hint:'Tieni premuto e passa la carta su tutto il pezzo: togli la vernice attorno al danno.', note:'Prima dei colpi si toglie la vernice attorno al danno: la lamiera si lavora meglio e si vedono le pieghe.', tip:'Con le pieghe e i colpi profondi la vernice è già screpolata: si <b>carteggia prima</b> la zona (P80), poi si lavora la lamiera.', ok:['p80','p120']});
-    const sandAfter = sandStep({name:'Carteggia dopo i colpi', title:'Carteggia la zona lavorata', hint:'Tieni premuto e passa la carta su tutto il pezzo: togli i segni del martello e della lima.', note:'Dopo il martello e la lima la zona si carteggia per togliere i segni e preparare il pezzo.', tip:'Dopo il martello la lamiera ha segni e vernice rovinata: si <b>carteggia la zona</b> (P80 poi P120) per prepararla a stucco e fondo.', ok:['p80','p120']});
+    let curDents = null;   // zona dei colpi: la carteggiatura si fa lì, non su tutto il pezzo
+    const sandBefore = sandStep({name:'Carteggia la zona', title:'Carteggia la zona del colpo', hint:'Tieni premuto e passa la carta nella zona del colpo (macchia grigia): togli la vernice attorno al danno.', note:'Prima dei colpi si toglie la vernice attorno al danno: la lamiera si lavora meglio e si vedono le pieghe.', tip:'Con le pieghe e i colpi profondi la vernice è già screpolata: si <b>carteggia prima</b> la zona (P80), poi si lavora la lamiera.', ok:['p80','p120']});
+    const sandAfter = sandStep({name:'Carteggia dopo i colpi', title:'Carteggia la zona lavorata', hint:'Tieni premuto e passa la carta nella zona che hai lavorato (macchia grigia): togli i segni del martello e della lima.', note:'Dopo il martello e la lima la zona si carteggia per togliere i segni e preparare il pezzo.', tip:'Dopo il martello la lamiera ha segni e vernice rovinata: si <b>carteggia la zona</b> (P80 poi P120) per prepararla a stucco e fondo.', ok:['p80','p120']});
     if(kind==='grandine'){
-      const N = lvl===0 ? 8 : 20, pp = spread(N, lvl===0 ? .17 : .1), dents = pp.map(q=>({x:q.x, y:q.y, r:.022, depth:.8, rim:.35}));
+      const N = lvl===0 ? 8 : 20, pp = spread(N, lvl===0 ? .17 : .1), dents = pp.map(q=>({x:q.x, y:q.y, r:.022, depth:.8, rim:.35})); curDents = dents;
       if(lvl>0) steps.push(sandBefore);
       steps.push(dentStep({name:'Bolle di grandine', tip:'Ogni bolla ha un <b>avvallamento (blu)</b> con un <b>bordo rialzato (rosso)</b>. Premi <b>piano</b>: più premi più lavori, ma se esageri crei un nuovo danno.', note:'Martello per i rialzi rossi, leva per gli avvallamenti blu.', tools:T_DENT, ok:DOK, say:SAY, dents, R:.024}));
       steps.push(sandAfter);
     } else if(lvl===0){
-      const pp = spread(3, .3), dents = [{x:pp[0].x, y:pp[0].y, r:.04, depth:.9, rim:.5}, line(pp[1], .26, .02, .8), {x:pp[2].x, y:pp[2].y, r:.025, depth:.7, rim:.4}];
+      const pp = spread(3, .3), dents = [{x:pp[0].x, y:pp[0].y, r:.04, depth:.9, rim:.5}, line(pp[1], .26, .02, .8), {x:pp[2].x, y:pp[2].y, r:.025, depth:.7, rim:.4}]; curDents = dents;
       steps.push(dentStep({name:'Colpi sul pezzo', tip:'Ci sono <b>più colpi</b>: un tondo, una <b>linea</b> (piega) e uno piccolo. Il <b>blu</b> è l\'avvallamento, il <b>rosso</b> il bordo rialzato. Premi con misura.', note:'Martello per il rosso, leva per il blu.', tools:T_DENT, ok:DOK, say:SAY, dents}));
       steps.push(sandAfter);
     } else if(lvl===1){
-      const pp = spread(5, .22), dents = [{x:pp[0].x, y:pp[0].y, r:.08, depth:1, rim:.55}, line(pp[1], .34, .024, .9), line(pp[2], .24, .02, .8), {x:pp[3].x, y:pp[3].y, r:.045, depth:.8, rim:.45}, {x:pp[4].x, y:pp[4].y, r:.03, depth:.7, rim:.4}];
+      const pp = spread(5, .22), dents = [{x:pp[0].x, y:pp[0].y, r:.08, depth:1, rim:.55}, line(pp[1], .34, .024, .9), line(pp[2], .24, .02, .8), {x:pp[3].x, y:pp[3].y, r:.045, depth:.8, rim:.45}, {x:pp[4].x, y:pp[4].y, r:.03, depth:.7, rim:.4}]; curDents = dents;
       steps.push(sandBefore);
       steps.push(dentStep({name:'Colpi grandi e pieghe', tip:'Danno esteso, con <b>pieghe a linea</b> e colpi in più punti: lavora <b>a passate leggere</b>, alternando martello e leva.', note:'Non tirare troppo: crei un nuovo rialzo.', tools:T_DENT, ok:DOK, say:SAY, dents, R:.03}));
       steps.push(dentStep({name:'Planatura con la lima', tip:'Restano piccoli rialzi: si <b>planano con la lima</b> da carrozziere. Premi poco: la lima toglie in fretta.', note:'Scegli la lima da carrozziere e passala sui rialzi rimasti.', tools:[['lima','🪚','Lima da carrozziere','Porta a livello i rialzi'],['carta','📄','Carta vetrata fine','Non livella'],['mazza','⚒️','Mazza da fabbro','Colpi pesanti'],['chiave','🔧','Chiave inglese','Non è per la lamiera']], ok:['lima'], say:SAY, dents:spread(4,.25).map(q=>({x:q.x, y:q.y, r:.03, depth:.05, rim:.6})), R:.03}));

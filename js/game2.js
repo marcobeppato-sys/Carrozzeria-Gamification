@@ -75,10 +75,18 @@
     o = o||{};
     const {ext} = w.frame, step = o.step||.03, col = o.color||'#8a7b5d', items = [];
     const layer = w.dots(3000, col, o.size||.03);
+    const cand = [];
     for(let a=-ext.u; a<=ext.u; a+=step) for(let b=-ext.v; b<=ext.v; b+=step){
-      const sp = w.surface(a+rnd(-.01,.01), b+rnd(-.01,.01)); if(!sp) continue;
-      const j = layer.add(sp.point, sp.normal, rnd(.4,.65), col); if(j>=0) items.push({i:j, p:sp.point, left:1});
+      const sp = w.surface(a+rnd(-.01,.01), b+rnd(-.01,.01)); if(!sp) continue; cand.push({a, b, sp}); }
+    let keep = cand;
+    if(o.zone && o.zone.length && cand.length){   /* solo la zona lavorata: attorno ai colpi (tondi e linee) */
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; cand.forEach(q=>{ a0 = Math.min(a0,q.a); a1 = Math.max(a1,q.a); b0 = Math.min(b0,q.b); b1 = Math.max(b1,q.b); });
+      const cu = (a0+a1)/2, cv = (b0+b1)/2, wu = a1-a0, wv = b1-b0;
+      const zs = o.zone.map(d=>({a:cu+d.x*wu, b:cv+d.y*wv, a2:d.x2!=null?cu+d.x2*wu:null, b2:d.y2!=null?cv+d.y2*wv:null, rad:Math.max(.11, (d.r||.03)*3)}));
+      const dist = (d,a,b)=>{ if(d.a2==null) return Math.hypot(a-d.a, b-d.b); const vx = d.a2-d.a, vy = d.b2-d.b, L2 = vx*vx+vy*vy||1, t = Math.max(0, Math.min(1, ((a-d.a)*vx+(b-d.b)*vy)/L2)); return Math.hypot(a-(d.a+t*vx), b-(d.b+t*vy)); };
+      const sub = cand.filter(q=>zs.some(d=>dist(d,q.a,q.b)<d.rad)); if(sub.length>=12) keep = sub;
     }
+    keep.forEach(({sp})=>{ const j = layer.add(sp.point, sp.normal, rnd(.4,.65), col); if(j>=0) items.push({i:j, p:sp.point, left:1}); });
     const total = items.length||1; let cleared = 0; const R = o.radius||.05;
     return {
       total, progress:()=>cleared/total,
@@ -90,10 +98,19 @@
   /* segnale di errore visibile in ogni lavorazione */
   /* punteggio in verifica: percentuale e stelle da 0 a 5, senza elenco degli errori */
   LAB.verScore = function(errs){
-    const pct = Math.max(0, Math.min(100, Math.round(100 - errs*7))), n = pct>=95 ? 5 : pct>=85 ? 4 : pct>=70 ? 3 : pct>=50 ? 2 : pct>=30 ? 1 : 0;
+    const pct = Math.max(0, Math.min(100, Math.round(100 - errs*7))), n = pct>=95 ? 5 : pct>=85 ? 4 : pct>=70 ? 3 : pct>=50 ? 2 : 1;
     return {pct, n, html:'<p class="gm-stars">'+[1,2,3,4,5].map(k=>k<=n?'⭐':'☆').join(' ')+'</p><p class="gm-note vs"><b>'+pct+'%</b> del lavoro · <b>'+n+' stelle su 5</b></p>'};
   };
+  /* elenco degli errori della sessione, mostrato nel risultato di ogni lavoro */
+  LAB.errLog = [];
+  LAB.errListHtml = function(){
+    const m = new Map(); (LAB.errLog||[]).forEach(t=>{ t = String(t); m.set(t, (m.get(t)||0)+1); });
+    const esc = x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+    if(!m.size) return '<div class="gm-errs ok"><b>✔ Nessun errore: ottimo!</b></div>';
+    return '<div class="gm-errs"><b>✖ I tuoi errori ('+(LAB.errLog.length)+')</b><ul>'+[...m].map(([t,n])=>'<li>'+esc(t)+(n>1?' <i>×'+n+'</i>':'')+'</li>').join('')+'</ul></div>';
+  };
   LAB.errFlash = function(msg){
+    try{ (LAB.errLog = LAB.errLog||[]).push(String(msg||'Qualcosa non va: riprova.')); }catch(_){}
     if(LAB.state && LAB.state.mode==='verifica') msg = 'Errore';
     try{
       document.querySelectorAll('.gm-errtoast').forEach(x=>x.remove());
@@ -119,6 +136,7 @@
     root.appendChild(hud); root.appendChild(work); G2.addTab(work, root);
     const stepsEl = work.querySelector('.gw-steps'), tipEl = work.querySelector('.gw-tip'), body = work.querySelector('.gw-body');
     const bar = hud.querySelector('.gm-bar i'), pct = hud.querySelector('.gm-pct');
+    LAB.errLog = [];
     let keepPanel = false, W = null, mode = 'work', idx = -1, mistakes = 0, down = false, ptrs = new Set(), onMove = null, alive = true, cur = null;
     const S = {w:null, panel:body, mistakes:()=>mistakes};
     const setBar = p=>{ bar.style.width = Math.round(p*100)+'%'; pct.textContent = Math.round(p*100)+'%'; };
@@ -179,7 +197,7 @@
       const VER = LAB.state.mode==='verifica', VS = LAB.verScore(mistakes);
       S.tip('Lavoro finito!', VS.pct+'% · '+VS.n+' stelle su 5');
       if(o.onFinish) o.onFinish(stars, mistakes);
-      body.innerHTML = '<h3>Risultato</h3>'+VS.html+(VER ? '' : '<p class="gm-note">Errori di scelta: <b>'+mistakes+'</b></p>')+(o.recap ? o.recap() : '')+'<button class="gm-go" type="button" data-a="again">RIGIOCA</button><button class="gm-go alt" type="button" data-a="menu">TORNA AL MENÙ</button>';
+      body.innerHTML = '<h3>Risultato</h3>'+VS.html+(VER ? '' : '<p class="gm-note">Errori di scelta: <b>'+mistakes+'</b></p>')+LAB.errListHtml()+(o.recap ? o.recap() : '')+'<button class="gm-go" type="button" data-a="again">RIGIOCA</button><button class="gm-go alt" type="button" data-a="menu">TORNA AL MENÙ</button>';
       const armed = performance.now()+1600;
       body.querySelector('[data-a=again]').onclick = ()=>{ if(performance.now()<armed) return; exit(); if(o.again) o.again(); };
       body.querySelector('[data-a=menu]').onclick = ()=>{ if(performance.now()<armed) return; exit(); };

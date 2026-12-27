@@ -669,3 +669,6 @@ html:has(body.gamemode), body.gamemode{height:100%; margin:0; overflow:hidden; b
 /* con il pannello aperto il pezzo resta nella parte libera dello schermo */
 .gm.working.full:has(.gm-work.open) .gm-stage{margin-right:clamp(300px,42vw,460px); transition:margin .2s}
 .gm.working.full:has(.gm-work.open) .gm-hud{right:clamp(300px,42vw,460px)}
+.gm-errs{margin:8px 0;padding:8px 10px;border-radius:10px;background:#3a1418;border:1px solid #ff453a88;font-size:13px;line-height:1.35;text-align:left}
+.gm-errs b{color:#ff8a80}.gm-errs ul{margin:4px 0 0 16px;padding:0}.gm-errs li{margin:3px 0}.gm-errs i{color:#ffd60a;font-style:normal;font-weight:700}
+.gm-errs.ok{background:#12301c;border-color:#30d15888}.gm-errs.ok b{color:#7be495}

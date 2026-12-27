@@ -293,7 +293,7 @@
           }
           return near;
         };
-        let linear = 0, down = false, last = null, hist = [], mode = 'work', phase = 0, mistakes = 0, wipeT = null, wipeNext = null;
+        LAB.errLog = []; let linear = 0, down = false, last = null, hist = [], mode = 'work', phase = 0, mistakes = 0, wipeT = null, wipeNext = null;
         w.mode('work'); const ptrs = new Set();
         const eff = {speed:1, bad:false, why:''};   // effetto degli strumenti scelti mentre si carteggia
         const setEff = ()=>{ const gr = +tools.grit, sp = tools.sup, wt = tools.wet, why = [];
@@ -429,7 +429,7 @@
           const stars = Math.max(1, (badFrac<.12 ? 3 : badFrac<.3 ? 2 : 1) - (mistakes>=3 ? 1 : 0));
           prog.set('carteggiatura','graffio', sel.lvl, stars);
           const next = sel.lvl+1 < DAMAGES.graffio.levels.length;
-          setTimeout(()=>{ const VER = LAB.state.mode==='verifica'; const res = ()=>LAB.modal('<h2 class="kg">GRAFFIO RIMOSSO!</h2>'+LAB.verScore(mistakes+Math.floor(wrong/4)).html+'<p>Tempo: <b>'+secs+' s</b>'+(VER ? '' : ' · passaggi fuori zona: <b>'+wrong+'</b> · errori di scelta: <b>'+mistakes+'</b>')+'</p>'+(VER ? '' : '<p>'+(lv.layer==='lamiera' ? 'Metallo a vista: adesso serve subito il fondo anti-ruggine.' : stars===3 ? 'Lavoro pulito: hai consumato solo il graffio.' : 'Hai carteggiato anche vernice sana: la prossima volta resta più vicino al graffio.')+'</p>')+
+          setTimeout(()=>{ const VER = LAB.state.mode==='verifica'; const res = ()=>LAB.modal('<h2 class="kg">GRAFFIO RIMOSSO!</h2>'+LAB.verScore(mistakes+Math.floor(wrong/4)).html+LAB.errListHtml()+'<p>Tempo: <b>'+secs+' s</b>'+(VER ? '' : ' · passaggi fuori zona: <b>'+wrong+'</b> · errori di scelta: <b>'+mistakes+'</b>')+'</p>'+(VER ? '' : '<p>'+(lv.layer==='lamiera' ? 'Metallo a vista: adesso serve subito il fondo anti-ruggine.' : stars===3 ? 'Lavoro pulito: hai consumato solo il graffio.' : 'Hai carteggiato anche vernice sana: la prossima volta resta più vicino al graffio.')+'</p>')+
             (next ? '<p>Hai sbloccato il livello '+(sel.lvl+2)+': <b>'+esc(DAMAGES.graffio.levels[sel.lvl+1].n.toLowerCase())+'</b>.</p>' : ''),
             [{label:'RIGIOCA', cls:'red', fn:()=>{ done(); start(); }}, {label:'TORNA AL MENÙ', fn:done}]); LAB.finishScreen(done, res); }, 350);
         }

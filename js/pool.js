@@ -186,7 +186,7 @@
         o.map((x,k)=>'<button type="button" class="pq-o" data-k="'+k+'">'+esc(x[0])+'</button>').join('')+'<p class="pq-fb"></p></div>';
       ov.querySelectorAll('.pq-o').forEach(b=>b.onclick = ()=>{ const x = o[+b.dataset.k], fb = ov.querySelector('.pq-fb');
         if(x[1]){ fb.className = 'pq-fb ok'; fb.textContent = x[2]; ov.querySelectorAll('.pq-o').forEach(y=>y.disabled = true); b.classList.add('good'); setTimeout(()=>{ i++; if(i>=qs.length){ ov.remove(); done(mistakes); } else show(); }, 1400); }
-        else { mistakes++; b.disabled = true; b.classList.add('bad'); fb.className = 'pq-fb bad'; fb.textContent = x[2]; } }); };
+        else { mistakes++; (LAB.errLog = LAB.errLog||[]).push('Domanda: '+Q.q+' — risposta giusta: '+((o.find(y=>y[1])||[''])[0])); b.disabled = true; b.classList.add('bad'); fb.className = 'pq-fb bad'; fb.textContent = x[2]; } }); };
     show();
   };
 })();

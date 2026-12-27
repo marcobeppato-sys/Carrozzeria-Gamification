@@ -83,6 +83,7 @@
     const L = {}; const layer = n=>L[n]||(L[n] = new Float32Array(cells.length));
     const inZone = (z,k)=>typeof z==='function' ? z(cells[k].x,cells[k].y) : scene.zones[z](cells[k].x,cells[k].y);
     const zoneIdx = z=>{ const a = []; for(let k=0;k<cells.length;k++) if(inZone(z,k)) a.push(k); return a; };
+    LAB.errLog = [];
     let mistakes = 0, alive = true, task = null, raf = 0;
     const seed = (name, zone, v, jitter)=>{ const a = layer(name); zoneIdx(zone).forEach(k=>{ a[k] = v - Math.random()*(jitter||0); }); };
 
@@ -289,7 +290,7 @@
       stepsEl.innerHTML = STEPS.map(s=>'<span class="ok"><b>✓</b>'+esc(s.name)+'</span>').join('');
       const VER = LAB.state.mode==='verifica', VS = LAB.verScore(mistakes);
       tipEl.innerHTML = '<b>Lavoro finito!</b><span>'+(VS.pct+'% · '+VS.n+' stelle su 5')+'</span>';
-      body.innerHTML = '<h3>Risultato</h3>'+VS.html+(VER ? '' : '<p class="gm-note">Errori: <b>'+mistakes+'</b></p>')+'<button class="gm-go" data-a="again" type="button">RIGIOCA</button><button class="gm-go alt" data-a="menu" type="button">TORNA AL MENÙ</button>';
+      body.innerHTML = '<h3>Risultato</h3>'+VS.html+(VER ? '' : '<p class="gm-note">Errori: <b>'+mistakes+'</b></p>')+LAB.errListHtml()+'<button class="gm-go" data-a="again" type="button">RIGIOCA</button><button class="gm-go alt" data-a="menu" type="button">TORNA AL MENÙ</button>';
       body.querySelector('[data-a=again]').onclick = ()=>{ exit(); G2.playDetailing(cx, which, hooks); };
       body.querySelector('[data-a=menu]').onclick = exit;
       LAB.finishScreen(exit);

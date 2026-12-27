@@ -33,7 +33,7 @@
       return (p.z>0 ? 'wheel' : 'rwheel')+side;
     { const mb = ZB.mirror || {y:[0.95,1.42], z:[0.6,1.25]}; if(ax>0.94 && p.y>mb.y[0] && p.y<mb.y[1] && p.z>mb.z[0] && p.z<mb.z[1]) return 'mirror'+side; }
     if(mat==='Glass'){
-      if(p.z<-1.72 && ax<0.82) return 'rearwindow';
+      if(p.z<-1.72 && ax<0.82) return (p.y<1.3 && ax>0.38) ? 'taillight' : 'rearwindow';   // sotto 1.3 e di lato ci sono le lenti dei fari
       if(p.z>0.42 && ax<0.82) return 'windshield';
       if(ax>0.55) return (p.z<-0.78 ? 'quarterglass' : 'glass')+side;
       return null;
@@ -217,7 +217,9 @@
       for(let i=0;i<3;i++) if(z<=a[i+1]) return b[i]+(z-a[i])*(b[i+1]-b[i])/(a[i+1]-a[i]);
       return z;
     }
-    const kindOf = mesh => mesh.userData.kind;
+    /* le lenti dei fari posteriori sono spesso vetro (Light_Glass, taillight...): non fanno parte del lunotto */
+    const isLens = mesh => mesh.userData.kind==='glass' && (/light|lamp|lanterna|fanal/i.test((mesh.material.name||'')+' '+(mesh.name||'')) || (veh.lensMaterials||[]).includes(mesh.material.name));
+    const kindOf = mesh => isLens(mesh) ? 'light' : mesh.userData.kind;
     const cls = (mesh, p) => { const r = toRef(p), z = veh.profile==='innova' ? classify(mesh, r) : classifyByKind(kindOf(mesh), r); return hero ? heroPart(z, r) : z; };
     const label = id => hero ? heroName(id) : nameOf(id);
     const meshes = []; const owned = []; const own = x => (owned.push(x), x);
