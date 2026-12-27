@@ -471,6 +471,6 @@
   /* elenco ordinato dei capitoli e pagine per postazione, con indici globali di pagina */
   KW.proteggere = {t:'Proteggere parti delicate', icon:'incartamento', info:'<p>Prima di lavorare copri:</p><ul><li><b>Interni:</b> sedili, volante, pomello del cambio, tappetino.</li><li><b>Saldatura e smerigliatura:</b> vetri, interni e auto vicine, con teli adatti.</li></ul>', src:[]};
 
-  LAB.libroData = {stations:ST, kw:KW, order:['smontaggio','lattoneria','levabolli','carteggiatura','incartamento','verniciatura','detailing','wrapping']};
+  LAB.libroData = {stations:ST, kw:KW, order:['smontaggio','lattoneria','cristalli','carteggiatura','incartamento','verniciatura','detailing','wrapping']};
   LAB.libroData.pagesOf = id => { const out = []; (id ? ST[id]||[] : LAB.libroData.order.reduce((a,s)=>a.concat(ST[s].map(c=>Object.assign({st:s},c))),[])).forEach(ch=>ch.pages.forEach(p=>out.push(Object.assign({}, p, {chapter:ch.t, st:ch.st||id})))); return out; };
 })();

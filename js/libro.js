@@ -8,7 +8,7 @@
   const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ICON = '<svg viewBox="0 0 24 24" class="ico-s" aria-hidden="true"><path d="M4 5c3-1 6-1 8 1 2-2 5-2 8-1v13c-3-1-6-1-8 1-2-2-5-2-8-1z M12 6v13"/></svg>';
 
-  const IC = new Set(['guanti','occhiali','ffp','carboni','otoprotettori','scarpe','tuta','smontaggio','lattoneria','levabolli','carteggiatura','incartamento','verniciatura','info','stella']);
+  const IC = new Set(['guanti','occhiali','ffp','carboni','otoprotettori','scarpe','tuta','smontaggio','lattoneria','levabolli','cristalli','carteggiatura','incartamento','verniciatura','info','stella']);
   function mount(host, opts){
     opts = opts||{};
     if(LAB.state.libro && LAB.state.libro.unmount) LAB.state.libro.unmount();

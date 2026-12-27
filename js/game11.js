@@ -1,0 +1,130 @@
+/* ===== GAME 11: CAMBIO CRISTALLI 3D (parabrezza e lunotto) =====
+   Fasi: protezioni, accessori, taglio del vetro vecchio, pulizia flangia, primer, cordolo di colla, posa, controlli e consegna. */
+(function(){
+  const LAB = window.LAB, G2 = LAB.g2, K = G2.stepKit, esc = K.esc;
+  const easy = ()=>!!G2.easy;
+
+  /* ---- passo che si compie seguendo con il dito tutto il bordo del vetro ---- */
+  const traceStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
+    const w = S.w, ext = w.frame.ext; let cur = null, lastW = 0;
+    S.html('<h3>Cosa usi?</h3><div class="det-tools">'+o.tools.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-count"></p><p class="gm-fb"></p>');
+    const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
+    S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ cur = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
+      if(o.ok.includes(cur)){ fb.className = 'gm-fb ok'; fb.textContent = 'Attrezzo giusto.'; } else { const m = o.why[cur]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
+    const k = o.inset || .8, N = 64, P = [];
+    for(let i=0;i<N;i++){ const t = i/N*4, side = Math.floor(t), f = t-side; let a, b;
+      if(side===0){ a = -1+2*f; b = -1; } else if(side===1){ a = 1; b = -1+2*f; } else if(side===2){ a = 1-2*f; b = 1; } else { a = -1; b = 1-2*f; }
+      const sp = w.surface(a*k*ext.u, b*k*ext.v); if(sp) P.push({sp, done:false, gi:-1, di:-1}); }
+    const guide = w.dots(160, o.color||'#ffd60a', .03), done = w.dots(160, o.done||'#34c759', o.big ? .045 : .035);
+    P.forEach(p=>{ p.gi = guide.add(p.sp.point, p.sp.normal, .9); p.di = done.add(p.sp.point, p.sp.normal, 0); });
+    let nDone = 0, fin = false;
+    const need = Math.max(4, Math.floor(P.length*(easy() ? .5 : .93)));
+    const upd = ()=>{ countEl.textContent = o.label+': '+Math.min(100, Math.round(nDone/P.length*100))+'%'; S.progress(Math.min(1, nDone/need)); };
+    upd();
+    S.setMove(h=>{
+      const now = performance.now();
+      let near = false; P.forEach(p=>{ if(p.sp.point.distanceTo(h.point) < .075) near = true; });
+      if(!near){ return; }
+      if(!cur){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima l\'attrezzo nel pannello (🧰 Pannello).'); } return; }
+      if(!o.ok.includes(cur)){ if(now-lastW>1800){ lastW = now; S.mistake(o.why[cur]); } return; }
+      P.forEach(p=>{ if(!p.done && p.sp.point.distanceTo(h.point) < .075){ p.done = true; nDone++; guide.setAlpha(p.gi,0); done.setAlpha(p.di,.95); } });
+      upd();
+      if(nDone>=need && !fin){ fin = true; S.setMove(null); fb.className = 'gm-fb ok'; fb.textContent = o.after; setTimeout(()=>{ guide.remove(); done.remove(); S.next(); }, 900); }
+    });
+  }, leave(){}});
+
+  const T = {
+    cut:[['filo','🧵','Filo da taglio con due impugnature','Taglia il poliuretano tra vetro e carrozzeria'],['coltello','🔪','Coltello elettrico per vetri','Taglia il cordolo con una lama che vibra'],['cacciavite','🪛','Cacciavite grosso e martello','Fa leva sul bordo e può rompere il vetro'],['cutter','🗡️','Cutter da carta','La lama si spezza e non arriva al cordolo']],
+    trim:[['rifilatore','🪒','Rifilatore per poliuretano','Lascia un sottile strato di 1–2 mm'],['carta','📄','Carta vetrata grossa','Graffia la lamiera e la vernice'],['raschietto','🔧','Raschietto fino alla lamiera nuda','Toglie tutto e lascia la lamiera scoperta'],['solvente','🧴','Solvente forte per vernici','Rovina la vernice vicina']],
+    primer:[['primer','🖌️','Primer per vetro e flangia con pennello o feltro','Prepara le superfici all\'adesivo'],['silicone','🧪','Silicone da bagno','Non incolla e rovina l\'adesione'],['grasso','🛢️','Grasso lubrificante','Impedisce l\'aggancio del poliuretano'],['acqua','💧','Acqua e sapone','Lascia umidità e non prepara la superficie']],
+    bead:[['pistola','🔫','Pistola per cartucce con ugello triangolare','Stende un cordolo triangolare continuo'],['silicone','🧪','Silicone da bagno','Non regge il vetro in caso di urto'],['colla','🧷','Colla universale','Non è fatta per i vetri strutturali'],['biadesivo','🩹','Nastro biadesivo','Non fissa il vetro in modo sicuro']],
+    gasket:[['leva','🪝','Leva in plastica e taglio della guarnizione','Libera la guarnizione senza rovinare la lamiera'],['cacciavite','🪛','Cacciavite in metallo','Graffia la lamiera e la vernice'],['pinza','🗜️','Pinza','Strappa e deforma la guarnizione'],['mano','✋','Strappo a mano','Rompe la guarnizione e la lascia a pezzi']]
+  };
+  const W = {
+    cut:{cacciavite:'Fare leva con il cacciavite può rompere il vetro e piegare la lamiera: si taglia il poliuretano con filo o coltello.', cutter:'Il cutter non arriva al cordolo di poliuretano e la lama si spezza: serve filo o coltello per vetri.'},
+    trim:{carta:'La carta vetrata grossa graffia la lamiera: il vecchio cordolo si rifila a 1–2 mm.', raschietto:'Raschiare fino alla lamiera nuda toglie la protezione: il vecchio poliuretano rifilato è la base del nuovo.', solvente:'Il solvente forte rovina la vernice della flangia: si rifila con l\'attrezzo adatto.'},
+    primer:{silicone:'Il silicone impedisce l\'adesione: sulla zona di incollaggio serve il primer.', grasso:'Il grasso toglie aderenza: il poliuretano non attacca.', acqua:'Acqua e sapone lasciano umidità e residui: serve il primer dopo la pulizia.'},
+    bead:{silicone:'Il silicone da bagno non è un adesivo strutturale: in un urto il vetro si staccherebbe.', colla:'La colla universale non è fatta per i vetri: serve poliuretano per vetri.', biadesivo:'Il biadesivo non tiene il vetro in caso di urto o di curva.'},
+    gasket:{cacciavite:'Il cacciavite in metallo graffia la lamiera: la guarnizione si libera con leva in plastica o si taglia.', pinza:'La pinza strappa la guarnizione e lascia pezzi sulla flangia.', mano:'Strappare a mano rompe la guarnizione e lascia residui sulla flangia.'}
+  };
+
+  G2.playGlass = function(cx, part, lvInfo, hooks){
+    const {CLIP} = cx, {orderStep, pickStep, fastenerStep} = K, part0 = part.replace(/_l$/,''), rear = part0==='rearwindow', lv0 = (hooks && hooks.lvl) | 0, lvl = rear ? (lv0===4 ? 4 : 3) : (lv0===3 ? 1 : lv0);
+    const trace = (kind, o)=>traceStep(Object.assign({tools:T[kind], ok:kind==='cut' ? ['filo','coltello'] : kind==='trim' ? ['rifilatore'] : kind==='primer' ? ['primer'] : kind==='bead' ? ['pistola'] : ['leva'], why:W[kind]}, o));
+    const fast = (o)=>fastenerStep(Object.assign({color:'#ffd60a'}, o));
+
+    const PRE = orderStep({name:'Prepara il lavoro', tip:'Prima del vetro si prepara il lavoro: <b>procedura</b>, <b>protezioni</b> e <b>materiali</b>. Con i vetri servono guanti antitaglio e occhiali.', title:'Cosa fai prima di smontare il vetro?', note:'Tocca le azioni nell\'ordine giusto.',
+      items:[['Leggi la procedura e controlla il vetro nuovo','Il vetro nuovo deve essere identico a quello originale e senza difetti.'],['Controlla scadenza e data di apertura di primer e adesivo','Prodotti scaduti o aperti da troppo tempo non incollano bene.'],['Indossa guanti antitaglio e occhiali','Il vetro rotto e il filo di taglio possono ferire mani e occhi.'],['Proteggi cruscotto, sedili e vernice con teli','Il poliuretano e il filo rovinano il cruscotto e la vernice.']]});
+    const ACC = rear
+      ? [fast({name:'Sbrinatore e antenna', tip:'Sul lunotto ci sono i fili dello <b>sbrinatore</b> e spesso l\'<b>antenna</b>: i connettori si sganciano, non si tirano.', note:'Scegli come scolleghi e tocca ogni connettore (puntini gialli).', kind:'tap', n:2, where:'edge', tools:[['mano','🧤','Mano con guanto: premi la linguetta e sfila','Il connettore si sgancia senza strappare i fili'],['tira','🪢','Tirare i fili','Strappa le piste dello sbrinatore'],['pinza','🗜️','Pinza','Rompe la linguetta di sgancio'],['tronchese','✂️','Tronchese','Taglia il cablaggio dello sbrinatore']], ok:['mano'], why:{tira:'Tirare i fili strappa i contatti dello sbrinatore.', pinza:'La pinza rompe la linguetta di sgancio.', tronchese:'Tagliare i fili è un danno: i connettori si sganciano.'}, label:'Connettori scollegati', after:'Sbrinatore scollegato.', miss:'Tocca il connettore, il puntino giallo.'}),
+         fast({name:'Terzo stop e tergilunotto', tip:'Con il <b>tergilunotto</b> e il terzo stop si tolgono viti e clip prima del vetro.', note:'Scegli la chiave e gira il dito in cerchio sopra ogni vite.', kind:'screw', n:2, where:'edge', tools:[['bussola','🔩','Bussola o chiave della misura giusta','Si incastra bene sulla testa della vite'],['piatto','🪛','Cacciavite piatto','Scivola sulla testa'],['pinza','🗜️','Pinza','Spana la vite'],['martello','🔨','Martello','Non serve a svitare']], ok:['bussola'], why:{piatto:'Il cacciavite piatto scivola e rovina la testa della vite.', pinza:'La pinza spana la testa della vite.', martello:'Il martello rovina vite e vetro.'}, label:'Viti tolte', after:'Viti nel sacchetto.', miss:'Gira il dito in cerchio sopra la vite.', turns:1.2})]
+      : [fast({name:'Tergicristalli e modanature', tip:'Si tolgono <b>tergicristalli</b>, <b>modanature</b> e cappuccio: le clip si sganciano con la leva in plastica.', note:'Scegli la leva e tocca ogni clip (puntini gialli).', kind:'tap', n:4, where:'edge', tools:[['leva','🪝','Leva in plastica per clip','Sgancia senza graffiare la vernice'],['cacciavite','🪛','Cacciavite in metallo','Graffia la vernice e rompe la clip'],['tenaglie','🗜️','Tenaglie','Spezzano la clip'],['mano','✋','Strappo con la mano','Rompe la clip e la modanatura']], ok:['leva'], why:{cacciavite:'Il cacciavite in metallo graffia la vernice e spezza la clip.', tenaglie:'Le tenaglie schiacciano e spezzano la clip.', mano:'Strappare a mano rompe la clip e la modanatura.'}, label:'Clip sganciate', after:'Modanature tolte senza danni.', miss:'Tocca la clip, il puntino giallo.'})];
+    const SENS = fast({name:'Sensori e specchietto interno', tip:'Dietro lo specchietto interno ci sono <b>sensore pioggia/luce</b> e spesso la <b>telecamera</b>: si scollegano i connettori e si segna la posizione.', note:'Scegli come scolleghi e tocca ogni connettore (puntini gialli).', kind:'tap', n:2, where:'inner', tools:[['mano','🧤','Mano con guanto: premi la linguetta e sfila','Il connettore si sgancia senza strappare'],['tira','🪢','Tirare il cavo','Strappa i fili'],['pinza','🗜️','Pinza','Rompe la linguetta'],['tronchese','✂️','Tronchese','Taglia il cablaggio']], ok:['mano'], why:{tira:'Tirare il cavo strappa i fili.', pinza:'La pinza rompe la linguetta di sgancio.', tronchese:'Tagliare il cablaggio è un danno.'}, label:'Connettori scollegati', after:'Sensori scollegati.', miss:'Tocca il connettore, il puntino giallo.'});
+    const CAM = pickStep({name:'Telecamera ADAS', tip:'Se c\'è una <b>telecamera</b> dietro lo specchietto, si segna la posizione, si smonta con cura e si ricalibra dopo.', q:'Che cosa fai con la telecamera del parabrezza?', opts:[
+      ['La smonto con cura, la proteggo e la ricalibro a fine lavoro', true, 'Giusto: i costruttori richiedono la ricalibrazione dopo la sostituzione del parabrezza.'],
+      ['La lascio montata sul vetro e la butto con il vetro', false, 'La telecamera è costosa e va riutilizzata sul vetro nuovo.'],
+      ['La rimonto senza controllare nulla, tanto non cambia', false, 'Dopo la sostituzione la posizione cambia: serve la ricalibrazione.'],
+      ['La smonto e la rimonto senza segnare la posizione', false, 'Senza riferimenti si sbaglia la posizione: poi i sistemi di guida non funzionano.']]});
+    const CUT = trace('cut', {name:'Taglio del vetro vecchio', tip:'Il vecchio vetro è incollato: si <b>taglia il cordolo di poliuretano</b> tra vetro e carrozzeria, in due persone, senza toccare vernice e cruscotto.', note:'Scegli l\'attrezzo e segui tutto il bordo con il dito (puntini gialli).', label:'Taglio completato', after:'Vetro libero: si solleva con le ventose.', inset:.86});
+    const REMOVE = pickStep({name:'Togli il vetro', tip:'Il vetro tagliato si solleva con le <b>ventose</b>, in due persone, e si appoggia su un supporto protetto.', q:'Come togli il vetro vecchio?', opts:[
+      ['In due persone, con le ventose, e lo appoggio su un supporto imbottito', true, 'Giusto: il vetro pesa, è fragile e i bordi tagliano.'],
+      ['Da solo, afferrandolo per il bordo con i guanti', false, 'Da soli si rischia di farlo cadere o di ferirsi sul bordo.'],
+      ['Lo faccio cadere sul pavimento e poi spazzo i pezzi', false, 'Il vetro che si rompe ferisce e sporca la flangia e l\'abitacolo.'],
+      ['Lo spingo con un piede finché si stacca dalla carrozzeria', false, 'Spingere così rompe il vetro e rovina la carrozzeria.']]});
+    const FLANGE = trace('trim', {name:'Pulizia della flangia', tip:'Sulla flangia resta un po\' di vecchio poliuretano: si <b>rifila a 1–2 mm</b> e si controlla la vernice. È la base dell\'incollaggio.', note:'Scegli l\'attrezzo e segui tutto il bordo con il dito.', label:'Flangia rifilata', after:'Flangia pulita e rifilata.', inset:.88});
+    const RUST = pickStep({name:'Controllo della flangia', tip:'Si controlla la lamiera: <b>ruggine</b> o vernice danneggiata vanno trattate prima dell\'incollaggio.', q:'Trovi un piccolo graffio con lamiera scoperta sulla flangia. Che cosa fai?', opts:[
+      ['Lo copro con il primer e aspetto che asciughi', true, 'Giusto: i piccoli graffi si proteggono con primer. Con ruggine diffusa invece si manda il lavoro in lattoneria.'],
+      ['Lo ignoro: il poliuretano copre tutto', false, 'Sotto la colla la lamiera si arrugginisce e il vetro si può staccare.'],
+      ['Lo riempio di silicone per sigillarlo', false, 'Il silicone impedisce l\'adesione del poliuretano.'],
+      ['Lo carteggio con carta grossa per allargare il graffio', false, 'Allargare il danno peggiora il lavoro: si tratta il graffio com\'è.']]});
+    const DRY = pickStep({name:'Prova a secco', tip:'Prima di incollare si <b>prova il vetro a secco</b> e si segnano riferimenti con nastro, per posare nel punto giusto.', q:'A che cosa servono i nastri di riferimento sul vetro?', opts:[
+      ['A rimettere il vetro nella posizione esatta alla posa', true, 'Giusto: con l\'adesivo applicato non c\'è molto tempo per aggiustare.'],
+      ['A tenere il vetro attaccato alla carrozzeria', false, 'Il nastro non incolla il vetro: serve solo come riferimento.'],
+      ['A proteggere il vetro dai graffi durante il trasporto', false, 'I riferimenti servono per la posizione, non per proteggere.'],
+      ['A segnare dove tagliare il vecchio poliuretano', false, 'I nastri si mettono al montaggio del vetro nuovo, non al taglio.']]});
+    const PRIM = trace('primer', {name:'Primer', tip:'Pulisci il vetro con il detergente adatto e dai il <b>primer</b> sul bordo nero del vetro e sulla flangia.', note:'Scegli il prodotto e passa lungo tutto il bordo con il dito.', label:'Primer dato', after:'Primer dato: ora si aspetta che asciughi.', inset:.88, color:'#90caf9'});
+    const WAIT = pickStep({name:'Tempo del primer', tip:'Il primer deve <b>asciugare</b> per il tempo indicato dal produttore: pochi minuti (almeno 2–3).', q:'Quando applichi l\'adesivo dopo il primer?', opts:[
+      ['Dopo il tempo di asciugatura indicato dal produttore', true, 'Giusto: tipicamente da 2 a 3 minuti almeno, secondo l\'etichetta.'],
+      ['Subito, mentre il primer è ancora bagnato', false, 'Il primer deve evaporare: bagnato non prepara bene la superficie.'],
+      ['Dopo un\'ora, per essere sicuri che sia asciutto', false, 'Aspettare troppo lascia sporcare il primer: c\'è un tempo massimo indicato.'],
+      ['Solo se il primer non ha cambiato colore', false, 'Il colore non decide: si segue il tempo del produttore.']]});
+    const BEAD0 = pickStep({name:'Forma del cordolo', tip:'Il cordolo di adesivo ha una <b>sezione triangolare</b>, continua, di circa 8 mm di larghezza e 13 mm di altezza (da procedura del costruttore).', q:'Che cordolo di adesivo stendi sul vetro?', opts:[
+      ['Triangolare e continuo, senza interruzioni', true, 'Giusto: la forma triangolare si schiaccia in modo uniforme e sigilla.'],
+      ['Tondo e a tratti, per risparmiare adesivo', false, 'Le interruzioni lasciano passare acqua e aria.'],
+      ['Piatto e molto sottile, per non sporcare', false, 'Troppo sottile non riempie lo spazio e il vetro non tiene.'],
+      ['Doppio cordolo parallelo su tutto il bordo', false, 'Due cordoli intrappolano aria e non sigillano bene.']]});
+    const BEAD = trace('bead', {name:'Cordolo di adesivo', tip:'Con la pistola e l\'ugello giusto si stende il cordolo <b>senza interruzioni</b> lungo tutto il bordo del vetro, partendo da un punto e tornando allo stesso punto.', note:'Scegli l\'attrezzo e segui tutto il bordo con il dito.', label:'Cordolo steso', after:'Cordolo continuo: ora si posa il vetro entro il tempo aperto.', inset:.9, color:'#ff9800', done:'#212121', big:true});
+    const PLACE = pickStep({name:'Posa del vetro', tip:'Si posa il vetro in <b>due persone con le ventose</b>, entro il <b>tempo aperto</b> dell\'adesivo (con il caldo è più breve), sui riferimenti.', q:'Come posi il vetro nuovo?', opts:[
+      ['In due, con le ventose, sui riferimenti e subito entro il tempo aperto', true, 'Giusto: dopo il tempo aperto l\'adesivo comincia a indurire e non attacca più bene.'],
+      ['Da solo, lentamente, spostandolo più volte per trovare la posizione', false, 'Spostare il vetro sul cordolo lo rovina e lascia aria.'],
+      ['Aspetto dieci minuti per far asciugare la colla prima di posare', false, 'L\'adesivo si usa fresco: dopo troppo tempo non attacca.'],
+      ['Lo poggio e lo premo forte con tutto il peso del corpo', false, 'Si pressa con attenzione: troppa forza rompe il vetro e schiaccia il cordolo.']]});
+    const ASSEMBLE = rear
+      ? orderStep({name:'Rimontaggio', tip:'Si rimonta tutto: <b>guarnizione</b>, <b>sbrinatore</b>, terzo stop, tergilunotto. Poi si prova lo sbrinatore.', title:'Rimonta e controlla il lunotto', note:'Tocca le azioni nell\'ordine giusto.',
+        items:[['Rimonta la guarnizione e le modanature','Il lunotto viene sigillato e rifinito.'],['Ricollega lo sbrinatore e l\'antenna','Le piste devono avere contatto pulito.'],['Rimonta terzo stop e tergilunotto','Si rimettono viti e clip al loro posto.'],['Prova lo sbrinatore e controlla le luci del vetro','Una prova dimostra che il lavoro funziona.']]})
+      : orderStep({name:'Rimontaggio', tip:'Si rimonta tutto: <b>modanature</b>, <b>tergicristalli</b>, sensori e specchietto. Poi si controlla.', title:'Rimonta e controlla il parabrezza', note:'Tocca le azioni nell\'ordine giusto.',
+        items:[['Rimonta modanature e cappuccio','Le modanature coprono il bordo e fanno scorrere l\'acqua.'],['Rimonta specchietto e ricollega i sensori','I sensori devono essere connessi per funzionare.'],['Rimonta i tergicristalli','Si controllano posizione e corsa.'],['Controlla i comandi e pulisci il vetro','Si verifica che tutto funzioni e il vetro sia pulito.']]});
+    const ADAS = pickStep({name:'ADAS e prova', tip:'Dopo il parabrezza con telecamera serve la <b>ricalibrazione ADAS</b>, secondo il costruttore.', q:'Che cosa fai dopo il montaggio di un parabrezza con telecamera?', opts:[
+      ['Faccio la ricalibrazione ADAS e registro l\'intervento', true, 'Giusto: i costruttori la richiedono dopo la sostituzione.'],
+      ['Consegno l\'auto: il vetro è montato e basta', false, 'Senza ricalibrazione i sistemi di assistenza possono sbagliare.'],
+      ['Lascio la ricalibrazione al cliente, che la fa guidando', false, 'È un lavoro da officina, con strumenti e procedure precise.'],
+      ['Sostituisco la telecamera perché il vetro è nuovo', false, 'La telecamera si riutilizza: si ricalibra.']]});
+    const TIDY = orderStep({name:'Consegna', tip:'Alla consegna si <b>registra il lotto</b>, si comunica il <b>tempo minimo di guida in sicurezza</b> e si lascia l\'auto pulita.', title:'Chiudi il lavoro', note:'Tocca le azioni nell\'ordine giusto.',
+      items:[['Pulisci il vetro e l\'abitacolo','Cliente e vetro sono consegnati puliti.'],['Registra lotto di adesivo e primer sulla scheda','La tracciabilità permette di risalire ai prodotti usati.'],['Indica il tempo minimo prima di guidare','Prima di quel tempo l\'adesivo non garantisce la sicurezza.'],['Consegna l\'auto e spiega al cliente che cosa evitare nelle prime ore','Per esempio porte sbattute e lavaggi ad alta pressione.']]});
+    const SCEN = pickStep({name:'Imprevisto', tip:'In officina capitano imprevisti: si decide <b>in sicurezza</b> e si segue la procedura.', q:'Fa molto caldo e il tempo aperto dell\'adesivo è breve. Che cosa fai?', opts:[
+      ['Lavoro in due, già con tutto pronto, e poso entro il tempo indicato', true, 'Giusto: il tempo aperto si accorcia con il caldo, quindi si prepara tutto prima.'],
+      ['Stendo l\'adesivo e vado a prendere le ventose', false, 'Con il caldo l\'adesivo comincia a indurire: ogni minuto conta.'],
+      ['Aggiungo acqua all\'adesivo per allungare il tempo', false, 'Mai alterare l\'adesivo: si perderebbe la tenuta.'],
+      ['Poso il vetro e aggiusto a lungo con le mani', false, 'Spostare il vetro sul cordolo lo rovina.']]});
+
+    const steps = [PRE];
+    if(lvl===0)      steps.push(...ACC, CUT, REMOVE, FLANGE, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
+    else if(lvl===1) steps.push(...ACC, SENS, CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
+    else if(lvl===2) steps.push(...ACC, SENS, CAM, CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, ADAS, TIDY);
+    else if(lvl===3) steps.push(...ACC, trace('gasket', {name:'Guarnizione', tip:'Il lunotto può avere una <b>guarnizione</b>: si libera con leva in plastica, senza graffiare la lamiera.', note:'Scegli l\'attrezzo e segui il bordo con il dito.', label:'Guarnizione tolta', after:'Guarnizione liberata.', inset:.9}), CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
+    else             steps.push(...ACC, SENS, CAM, CUT, REMOVE, FLANGE, RUST, PRIM, WAIT, SCEN, BEAD, PLACE, ASSEMBLE, ADAS, TIDY);
+
+    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+lvInfo.n, workLabel:'🪟 Lavora', part, zoom:1, clip:CLIP[part0]||null, also:[], steps, paint:{...cx.paint},
+      onFinish:(stars)=>{ hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
+  };
+})();

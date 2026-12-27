@@ -22,10 +22,10 @@
   };
   const C = {a:'Attrezzi', p:'Prodotti', t:'Tecniche', s:'Sicurezza e impianti'};
   const V = [
-    ['Levabolli (PDR)','t','leva','Riparazione a freddo delle ammaccature senza stucco né vernice.','Grandine e piccoli bolli con vernice integra.','levabolli'],
-    ['Leva levabolli','a','leva','Asta sagomata che spinge la lamiera da dietro.','Si lavora con piccole spinte guardando il riflesso.','levabolli'],
-    ['Tassello a colla','a','tassello','Piccola testa incollata a caldo sul bollo per tirarlo da fuori.','Punti non raggiungibili da dietro.','levabolli'],
-    ['Lampada a righe','a','lampada','Luce a strisce che rende visibili le deformazioni nel riflesso.','Mappare i bolli e controllare il risultato.','levabolli'],
+    ['Levabolli (PDR)','t','leva','Riparazione a freddo delle ammaccature senza stucco né vernice.','Grandine e piccoli bolli con vernice integra.','lattoneria'],
+    ['Leva levabolli','a','leva','Asta sagomata che spinge la lamiera da dietro.','Si lavora con piccole spinte guardando il riflesso.','lattoneria'],
+    ['Tassello a colla','a','tassello','Piccola testa incollata a caldo sul bollo per tirarlo da fuori.','Punti non raggiungibili da dietro.','lattoneria'],
+    ['Lampada a righe','a','lampada','Luce a strisce che rende visibili le deformazioni nel riflesso.','Mappare i bolli e controllare il risultato.','lattoneria'],
     ['Saldatrice a punti (tiro)','a','punti','Salda perni o rondelle sulla lamiera nuda per poterla tirare.','Ammaccature senza accesso dal retro.','lattoneria'],
     ['Martello e tasso','a','martello','Martello da lattoniere e contrappeso in acciaio.','Raddrizzare a mano la lamiera senza stirarla.','lattoneria'],
     ['Tampone','a','tampone','Supporto rigido o lungo per la carta abrasiva.','Livella e rivela alti e bassi.','carteggiatura'],

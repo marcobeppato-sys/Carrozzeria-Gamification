@@ -6,13 +6,13 @@
   --ink:#191d22; --ink-2:#555d69; --bg:#f6f4f0; --card:#fff; --line:#e8e3da; --line-2:#c9c2b6;
   --graphite:#191d22; --graphite-2:#2b313a;
   --accent:#ff6a13; --accent-ink:#963c00; --accent-soft:#fff0e5;
-  --st-smontaggio:#3f5f86; --st-lattoneria:#985636; --st-levabolli:#08766c; --st-carteggiatura:#b4362e; --st-incartamento:#8d5f00; --st-verniciatura:#6845b4;
+  --st-smontaggio:#3f5f86; --st-lattoneria:#985636; --st-levabolli:#08766c; --st-cristalli:#0277bd; --st-carteggiatura:#b4362e; --st-incartamento:#8d5f00; --st-verniciatura:#6845b4;
   --blu:#165a8c; --blu-chiaro:#e9f2f8; --teal:#0d6f69; --teal-chiaro:#e3f3f1;
   --rosso:#b3261e; --rosso-chiaro:#fcecea; --verde:#14704a; --verde-chiaro:#e7f4ed; --giallo:#f2b705;
   --r:16px; --r-l:24px; --r-s:10px; --shadow:0 1px 3px rgba(40,30,18,.06),0 14px 36px -14px rgba(40,30,18,.18);
   --g-blu:var(--blu); --g-rosso:var(--rosso); --g-verde:var(--verde); --g-viola:var(--graphite);
 }
-[data-st="smontaggio"]{--st:var(--st-smontaggio)} [data-st="lattoneria"]{--st:var(--st-lattoneria)} [data-st="levabolli"]{--st:var(--st-levabolli)}
+[data-st="smontaggio"]{--st:var(--st-smontaggio)} [data-st="lattoneria"]{--st:var(--st-lattoneria)} [data-st="levabolli"]{--st:var(--st-levabolli)} [data-st="cristalli"]{--st:var(--st-cristalli)}
 [data-st="carteggiatura"]{--st:var(--st-carteggiatura)} [data-st="incartamento"]{--st:var(--st-incartamento)} [data-st="verniciatura"]{--st:var(--st-verniciatura)}
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}

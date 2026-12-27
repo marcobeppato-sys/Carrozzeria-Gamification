@@ -666,3 +666,6 @@ html:has(body.gamemode), body.gamemode{height:100%; margin:0; overflow:hidden; b
 .dn-force u{display:block; width:110px; height:10px; border-radius:6px; background:rgba(255,255,255,.14); overflow:hidden; text-decoration:none}
 .dn-force i{display:block; height:100%; width:0; border-radius:6px; background:#30d158; transition:width .1s}
 .gm.verifica .dn-force{display:none}
+/* con il pannello aperto il pezzo resta nella parte libera dello schermo */
+.gm.working.full:has(.gm-work.open) .gm-stage{margin-right:clamp(300px,42vw,460px); transition:margin .2s}
+.gm.working.full:has(.gm-work.open) .gm-hud{right:clamp(300px,42vw,460px)}

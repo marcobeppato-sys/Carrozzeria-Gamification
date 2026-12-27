@@ -14,7 +14,8 @@
 
   const COLORS = [['Grigio','#6b7280'],['Rosso','#b00000'],['Blu','#0b3d91'],['Verde','#0e6b3a'],['Giallo','#e8a812'],['Arancio','#d35400'],['Nero','#15181c'],['Bianco','#e8e8e6']];
   const PARTS = ['door','rdoor','fender','rear','hood','roof','bumperF','bumperR'];
-  const READY = ['door','rdoor','fender','rear','hood','roof','bumperF','bumperR'];   // parti con taglio pulito: le altre arrivano dopo
+  const READY = ['door','rdoor','fender','rear','hood','roof','bumperF','bumperR','windshield','rearwindow'];
+  const ST_PARTS = {cristalli:['windshield','rearwindow']};   // parti proprie di una postazione   // parti con taglio pulito: le altre arrivano dopo
 
   /* danni: tipologie e livelli. play:true = livello giocabile in questo esempio. */
   const DAMAGES = {
@@ -38,18 +39,24 @@
       {play:true, n:'Con sensori e connettori', d:'Prima di staccare il pezzo si scollegano i connettori dei sensori e delle luci.'},
       {play:true, n:'Con airbag e alzacristallo', d:'Si mette in sicurezza l\'auto (batteria e airbag), si blocca il vetro, poi si smonta.'},
       {play:true, n:'Auto elettrica', d:'Alta tensione: disattivazione, attesa e misura dell\'assenza di tensione prima di smontare.'}]},
+    cristalli:{name:'Cambio cristalli', icon:'🪟', levels:[
+      {play:true, n:'Parabrezza semplice', d:'Tolgo modanature, taglio il vetro vecchio, preparo la flangia, incollo il vetro nuovo.'},
+      {play:true, n:'Parabrezza con sensori', d:'In più si scollegano il sensore pioggia e lo specchietto, e si controlla la flangia.'},
+      {play:true, n:'Parabrezza con telecamera', d:'In più si smonta la telecamera ADAS e dopo il montaggio si ricalibra.'},
+      {play:true, n:'Lunotto con sbrinatore', d:'Si lavora sul vetro posteriore: sbrinatore, guarnizione e rimontaggio.'},
+      {play:true, n:'Casi misti', d:'Imprevisti: caldo, tempi, controlli. Serve scegliere bene.'}]},
     mascheratura:{name:'Mascheratura', icon:'🎭', levels:[
       {play:true, n:'Pezzo smontato', d:'Il pezzo è fuori dall\'auto: si maschera poco, solo bordi e parti che non si verniciano.'},
       {play:true, n:'Parzialmente smontato', d:'Maniglia e specchietto tolti, il pannello resta sull\'auto: fessure e pannelli vicini.'},
       {play:true, n:'Non smontato', d:'Mascheratura completa: vetri, gomme, fari, pannelli vicini e fessure.'}]}
   };
-  const STATION_DAMAGE = {carteggiatura:['graffio','ruggine'], lattoneria:['ammaccatura','grandine'], levabolli:['ammaccatura','grandine'], incartamento:['mascheratura'], verniciatura:['verniciatura'], smontaggio:['smontaggio']};
-  const ONE_GROUP = {incartamento:1, verniciatura:1, smontaggio:1};   // un solo percorso: niente scelta del tipo di danno
+  const STATION_DAMAGE = {carteggiatura:['graffio','ruggine'], lattoneria:['ammaccatura','grandine'], incartamento:['mascheratura'], verniciatura:['verniciatura'], smontaggio:['smontaggio'], cristalli:['cristalli']};
+  const ONE_GROUP = {incartamento:1, verniciatura:1, smontaggio:1, cristalli:1};   // un solo percorso: niente scelta del tipo di danno
   /* bordi netti del pezzo smontato, in misure di riferimento (z lungo l'auto, y in altezza) */
   const CLIP = new Proxy({}, {get:(o,k)=>LAB.clipFor ? LAB.clipFor(k) : null});   // tagli netti dei pezzi: dipendono dall'auto
-  const WITH_LEVELS = {carteggiatura:1, lattoneria:1, incartamento:1, verniciatura:1, smontaggio:1};   // smontaggio, mascheratura e verniciatura: nessun livello
+  const WITH_LEVELS = {carteggiatura:1, lattoneria:1, incartamento:1, verniciatura:1, smontaggio:1, cristalli:1};   // smontaggio, mascheratura e verniciatura: nessun livello
   const INFO = {
-    smontaggio:'Togli i pezzi nell\'ordine giusto, con i DPI.', levabolli:'Raddrizza la lamiera senza rovinare la vernice.',
+    smontaggio:'Togli i pezzi nell\'ordine giusto, con i DPI.', cristalli:'Cambia parabrezza e lunotto: taglio, primer, colla e posa.',
     carteggiatura:'Togli il danno dalla vernice con la carta abrasiva.', lattoneria:'Rimetti in forma la lamiera.',
     incartamento:'Proteggi quello che non va verniciato.', verniciatura:'Stendi la vernice a regola d\'arte.',
     detailing:'Lavaggio a mano, interni e protezione.', wrapping:'Pellicole adesive: progetta la tua auto in 3D e applicala.'};
@@ -89,7 +96,7 @@
 
     function mountCar(){
       if(car) car.unmount();
-      car = LAB.viewer3d.mount(stage, {view:'hero', transparent:true, paint, onPick:id=>{ if(sel.station && LAB.stations[sel.station] && id && READY.includes(id.replace(/_l$/,''))){ sel.part = id; renderSetup(); } },
+      car = LAB.viewer3d.mount(stage, {view:'hero', transparent:true, paint, onPick:id=>{ if(sel.station && LAB.stations[sel.station] && id && READY.includes(id.replace(/_l$/,'')) && (ST_PARTS[sel.station] ? ST_PARTS[sel.station].includes(id) : !/^(windshield|rearwindow)$/.test(id))){ sel.part = id; renderSetup(); } },
         onFail:()=>{ stage.insertAdjacentHTML('beforeend','<p class="gm-fail">Vista 3D non disponibile su questo dispositivo.</p>'); }});
     }
 
@@ -184,7 +191,7 @@
       let h = '<header class="gs-head"><button class="gm-back" type="button">← postazioni</button><h2><i>'+LAB.icon(st)+'</i>'+esc(d.short)+'</h2><button class="gm-quizbtn" type="button">📚 Quiz</button></header>';
       h += '<section class="gs-parts"><h3>1 · Parte dell\'auto <small>(o toccala sull\'auto)</small></h3><div class="gm-grid">';
       const has = p=>{ try{ return !car || !car.hasPart || car.hasPart(p); }catch(_){ return true; } };
-      PARTS.forEach(p=>{ h += '<button type="button" data-p="'+p+'" '+(READY.includes(p)&&has(p)?'':'disabled ')+(READY.includes(p)&&!has(p)?'class="gm-nopart" ':'')+'aria-pressed="'+(sel.part===p||sel.part===p+'_l')+'">'+esc(LAB.viewer3d.heroName(p))+(!READY.includes(p)?' <small>presto</small>':(has(p)?'':' <small>non su questa auto</small>'))+'</button>'; });
+      (ST_PARTS[st]||PARTS).forEach(p=>{ h += '<button type="button" data-p="'+p+'" '+(READY.includes(p)&&has(p)?'':'disabled ')+(READY.includes(p)&&!has(p)?'class="gm-nopart" ':'')+'aria-pressed="'+(sel.part===p||sel.part===p+'_l')+'">'+esc(LAB.viewer3d.heroName(p))+(!READY.includes(p)?' <small>presto</small>':(has(p)?'':' <small>non su questa auto</small>'))+'</button>'; });
       h += '</div></section><section class="gs-rest">';
       if(dmgs.length){
         if(!ONE_GROUP[st]){
@@ -220,13 +227,14 @@
     if(/[?&]facile\b/.test(location.search)) window.__dbg = {cx, sel, PARTS, READY, get car(){ return car; }, start:()=>start()};
     function start(){
       const st = sel.station, dmgLv = sel.dmg && DAMAGES[sel.dmg].levels[sel.lvl];
-      const playable = dmgLv && dmgLv.play && ((st==='carteggiatura' && sel.dmg==='graffio') || st==='verniciatura' || st==='incartamento' || st==='smontaggio' || (st==='lattoneria' && (sel.dmg==='ammaccatura' || sel.dmg==='grandine')));
+      const playable = dmgLv && dmgLv.play && ((st==='carteggiatura' && sel.dmg==='graffio') || st==='verniciatura' || st==='incartamento' || st==='smontaggio' || st==='cristalli' || (st==='lattoneria' && (sel.dmg==='ammaccatura' || sel.dmg==='grandine')));
       if(!playable){
         LAB.modal('<h2 class="kg">PRESTO DISPONIBILE</h2><p>Si giocano <b>Carteggiatura → Graffio → 4 livelli</b> e <b>Verniciatura → 3 livelli</b>, <b>Mascheratura</b> (3 livelli) e <b>Car detailing</b>. Il resto è già nel percorso e arriva nei prossimi passi.</p>', [{label:'OK'}]);
         return;
       }
       G2.dpiGate(root, st, ()=>{
         if(st==='incartamento') return G2.playMasking(cx, sel.part, dmgLv, {lvl:sel.lvl, save:stars=>prog.set('incartamento','mascheratura',sel.lvl,stars), again:()=>start()});
+        if(st==='cristalli') return G2.playGlass(cx, sel.part, dmgLv, {lvl:sel.lvl, save:stars=>prog.set('cristalli','cristalli',sel.lvl,stars), again:()=>start()});
         if(st==='smontaggio') return G2.playDisassembly(cx, sel.part, dmgLv, {lvl:sel.lvl, save:stars=>prog.set('smontaggio','smontaggio',sel.lvl,stars), again:()=>start()});
         if(st==='lattoneria') return G2.playBodywork(cx, sel.part, dmgLv, {lvl:sel.lvl, kind:sel.dmg, save:stars=>prog.set('lattoneria',sel.dmg,sel.lvl,stars), again:()=>start()});
         if(st==='verniciatura') return G2.playPainting(cx, sel.part, dmgLv, {save:stars=>prog.set('verniciatura','verniciatura',sel.lvl,stars), again:()=>start()});

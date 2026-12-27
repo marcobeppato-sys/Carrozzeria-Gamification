@@ -8,7 +8,7 @@
   const LAYOUT = {
     smontaggio:   {x:40,  y:70,  w:340, h:200},
     lattoneria:   {x:430, y:70,  w:340, h:200},
-    levabolli:    {x:820, y:70,  w:340, h:200},
+    cristalli:    {x:820, y:70,  w:340, h:200},
     carteggiatura:{x:40,  y:350, w:340, h:200},
     incartamento: {x:430, y:350, w:340, h:200},
     verniciatura: {x:820, y:350, w:340, h:200}
@@ -23,11 +23,11 @@
 
   /* parti del veicolo su cui lavora ogni postazione (id di LAB.viewer3d) */
   const PARTS = {
-    door:['smontaggio','lattoneria','levabolli','carteggiatura','incartamento','verniciatura'],
+    door:['smontaggio','lattoneria','carteggiatura','incartamento','verniciatura'],
     handle:['smontaggio','incartamento'], mirror:['smontaggio','incartamento'], trim:['smontaggio','incartamento'],
     glass:['incartamento'], fender:['smontaggio','incartamento'], rear:['incartamento'],
     wheel:['incartamento'], rwheel:['incartamento'], bumperF:['smontaggio'], bumperR:['smontaggio'],
-    headlight:['smontaggio'], taillight:['smontaggio'], hood:['lattoneria','levabolli','verniciatura'], roof:['levabolli']
+    headlight:['smontaggio'], taillight:['smontaggio'], hood:['lattoneria','verniciatura'], windshield:['cristalli'], rearwindow:['cristalli']
   };
 
   function sectionHead(title, note){

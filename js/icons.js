@@ -11,6 +11,7 @@
     smontaggio:'M14.5 6.5a4.5 4.5 0 0 0-6 6L3 18l3 3 5.5-5.5a4.5 4.5 0 0 0 6-6l-3 3-3-3z',
     lattoneria:'M14 4l6 6-3 3-6-6zM12.5 8.5L3 18l3 3 9.5-9.5',
     levabolli:'M4 4h16v7H4zM4 7.5h16M12 11v7M8 21h8',
+    cristalli:'M3 17l3-9a2 2 0 012-1.4h8A2 2 0 0118 8l3 9zM6 12h12M12 7.6V12',
     carteggiatura:'M3 10h18v5H3zM7 10V7a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3M4 19h2M9 19h2M14 19h2M19 19h1',
     incartamento:'M10 4a8 8 0 1 0 0 16a8 8 0 1 0 0-16zM10 9a3 3 0 1 0 0 6a3 3 0 1 0 0-6zM14 19l7 1v-7l-3-1',
     verniciatura:'M4 6h11v6H4zM15 7h3v4h-3M9 12l-2 9h4l2-9M7 6V3h5v3M20 6l2-1M20 9h2M20 12l2 1',
@@ -62,6 +63,7 @@
   const TOOL_PICS = {
     smontaggio:{foto:'foto', telo:'telo', chiave:'smontaggio', leva:'levaplastica', cav:'cavalletto'},
     lattoneria:{tampone:'tampone', scotch:'disco', spot:'saldatrice', disco:'levigatrice', sgr:'spruzzino', stucco:'cartuccia', martello:'martello'},
+    cristalli:{},
     levabolli:{lampada:'lampada', colla:'colla', tira:'tira', leva:'pdrleva', tap:'perno'},
     verniciatura:{sgr:'spruzzino', panno:'panno', pistola:'verniciatura', carta:'levigatrice', luc:'lucidatrice', ir:'ir'},
     carteggiatura:{wet:'spruzzino', dry:'panno', grit:'disco', 'sup:blocco':'tampone', 'sup:mano':'mano', 'sup:levigatrice':'levigatrice',

@@ -10,7 +10,7 @@
   const LEARN = {
     smontaggio:'Smontare la portiera senza danni, nell\'ordine giusto.',
     lattoneria:'Leggere l\'ammaccatura e riportare in forma la lamiera.',
-    levabolli:'Togliere i bolli a freddo, senza stucco né vernice.',
+    cristalli:'Sostituire parabrezza e lunotto: taglio, primer, colla e posa.',
     carteggiatura:'Preparare il fondo: grane, stucco e livellamento.',
     incartamento:'Mascherare bene ciò che non va verniciato.',
     verniciatura:'Applicare fondo, base e trasparente in sicurezza.'
@@ -21,7 +21,7 @@
   const PINS = {
     smontaggio:   [[-.98,.25,.1],  [-1,0,0]],
     lattoneria:   [[-1,-.3,-.25],  [-1,0,0]],
-    levabolli:    [[0,.92,-.15],   [0,1,0]],
+    cristalli:    [[0,.8,.3],   [0,1,0]],
     carteggiatura:[[-.95,-.05,-.72],[-1,0,0]],
     incartamento: [[-.35,-.35,.98],[0,0,1]],
     verniciatura: [[0,.35,.62],    [0,1,0]]

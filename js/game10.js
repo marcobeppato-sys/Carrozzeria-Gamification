@@ -11,72 +11,75 @@
   const T_CONN = [['mano','🧤','Mano con guanto: premi la linguetta e sfila','Il connettore si sgancia senza forzare'],['pinza','🗜️','Pinza','Rompe la linguetta di sgancio'],['tira','🪢','Tirare il cavo','Strappa i fili dal connettore'],['tronchese','✂️','Tronchese','Taglia il cablaggio']];
   const W_CONN = {pinza:'La pinza rompe la linguetta di sgancio del connettore.', tira:'Tirare il cavo strappa i fili: si preme la linguetta e si sfila il connettore.', tronchese:'Tagliare il cablaggio è un danno: i connettori si sganciano.'};
 
+  const easy = ()=>!!G2.easy;
+  /* ---- ordine da rispettare: si toccano le azioni nell'ordine giusto ---- */
+  const orderStep = o=>({name:o.name, tip:o.tip, layout:'wide', enter(S){
+    const items = o.items.map((it,i)=>({t:it[0], w:it[1], i})); let next = 0;
+    S.html('<h3>'+esc(o.title)+'</h3><p class="gm-note">'+esc(o.note)+'</p>'+shuffle(items).map(it=>'<button type="button" class="gm-q" data-i="'+it.i+'">'+esc(it.t)+'</button>').join('')+'<p class="gm-fb"></p>');
+    const fb = S.panel.querySelector('.gm-fb');
+    S.panel.querySelectorAll('.gm-q').forEach(b=>b.onclick = ()=>{ const i = +b.dataset.i; if(b.disabled) return;
+      if(i===next){ b.disabled = true; b.classList.add('good'); b.textContent = (next+1)+' · '+items[i].t; next++; S.progress(next/items.length); fb.className = 'gm-fb ok'; fb.textContent = items[i].w;
+        if(next===items.length) setTimeout(()=>S.next(), 1100); }
+      else { const why = 'Non ancora. Prima: '+items[next].t.charAt(0).toLowerCase()+items[next].t.slice(1)+'.'; S.mistake(why); b.classList.add('bad'); setTimeout(()=>b.classList.remove('bad'), 500); fb.className = 'gm-fb bad'; fb.textContent = why; } });
+  }});
+
+  /* ---- scelta singola con spiegazione ---- */
+  const pickStep = o=>({name:o.name, tip:o.tip, layout:'wide', enter(S){
+    const opts = shuffle(o.opts);
+    S.html('<h3>'+esc(o.q)+'</h3>'+opts.map((x,i)=>'<button type="button" class="gm-q" data-i="'+i+'">'+esc(x[0])+'</button>').join('')+'<p class="gm-fb"></p>');
+    S.panel.querySelectorAll('.gm-q').forEach(b=>b.onclick = ()=>{ const x = opts[+b.dataset.i], fb = S.panel.querySelector('.gm-fb');
+      if(x[1]){ S.panel.querySelectorAll('.gm-q').forEach(y=>y.disabled = true); b.classList.add('good'); fb.className = 'gm-fb ok'; fb.textContent = x[2]; S.progress(1); setTimeout(()=>S.next(), 1200); }
+      else { b.disabled = true; b.classList.add('bad'); S.mistake(x[2]); fb.className = 'gm-fb bad'; fb.textContent = x[2]; } });
+  }});
+
+  /* ---- elementi da smontare sul pezzo: viti (cerchi col dito), clip e connettori (un tocco) ---- */
+  const fastenerStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
+    const w = S.w, ext = w.frame.ext; let cur = null;
+    S.html('<h3>Cosa usi?</h3><div class="det-tools">'+o.tools.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-count"></p><p class="gm-fb"></p>');
+    const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
+    S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ cur = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
+      if(o.ok.includes(cur)){ fb.className = 'gm-fb ok'; fb.textContent = 'Attrezzo giusto.'; } else { const m = o.why[cur]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
+    const guide = w.dots(520, o.color, LAB.state.mode==='verifica' ? .018 : .026), done = w.dots(520, '#34c759', .03);
+    /* posizioni distanziate, verso i bordi (viti e clip) o dentro il pezzo (connettori) */
+    const T = [], want = o.n, tries = 600; let k = 0;
+    while(T.length<want && k++<tries){
+      const edge = o.where==='edge', side = Math.random()<.5 ? -1 : 1;
+      const a = edge ? (Math.random()<.4 ? -rnd(.6,.8)*ext.u : rnd(-.7,.25)*ext.u) : rnd(-.55,.2)*ext.u;
+      const b = edge ? (a<-.55*ext.u ? rnd(-.7,.7)*ext.v : side*rnd(.55,.75)*ext.v) : rnd(-.5,.5)*ext.v;
+      const sp = w.surface(a, b); if(!sp) continue;
+      if(T.some(t=>t.sp.point.distanceTo(sp.point)<.16)) continue;
+      T.push({a, b, sp, g:[], d:[], acc:0, last:null, done:false}); }
+    const r = o.kind==='screw' ? .03 : .024;
+    T.forEach(t=>{ for(let q=0;q<14;q++){ const an = q/14*Math.PI*2, sp = q===13 ? t.sp : (w.surface(t.a+Math.cos(an)*r*1.15, t.b+Math.sin(an)*r*1.15) || t.sp);
+        const gi = guide.add(sp.point, sp.normal, .9), di = done.add(sp.point, sp.normal, 0); if(gi>=0) t.g.push(gi); if(di>=0) t.d.push(di); } });
+    /* assi locali per misurare l'angolo del dito attorno alla vite */
+    T.forEach(t=>{ const n = t.sp.normal.clone(), ax = Math.abs(n.x)<.9 ? n.clone().set(1,0,0) : n.clone().set(0,1,0); t.t1 = ax.sub(n.clone().multiplyScalar(ax.dot(n))).normalize(); t.t2 = n.clone().cross(t.t1).normalize(); });
+    let nDone = 0, fin = false, lastW = 0; const turns = easy() ? .25 : (o.turns||1.4);
+    const upd = ()=>{ countEl.textContent = o.label+': '+nDone+' / '+T.length; S.progress(nDone/(T.length||1)); };
+    const finish = t=>{ t.done = true; nDone++; t.g.forEach(i=>guide.setAlpha(i,0)); t.d.forEach(i=>done.setAlpha(i,.95)); upd();
+      if(nDone>=T.length && !fin){ fin = true; S.setMove(null); fb.className = 'gm-fb ok'; fb.textContent = o.after; setTimeout(()=>{ guide.remove(); done.remove(); S.next(); }, 900); } };
+    upd();
+    S.setMove((h,e)=>{
+      const now = performance.now(), dn = !e || e.type==='pointerdown';
+      const hit = T.find(t=>!t.done && t.sp.point.distanceTo(h.point) < (o.kind==='screw' ? .06 : .07));
+      if(!hit){ if(dn && now-lastW>1400){ lastW = now; if(cur && o.ok.includes(cur)) LAB.errFlash(o.miss); } T.forEach(t=>{ t.last = null; }); return; }
+      if(!cur){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima l\'attrezzo nel pannello (🧰 Pannello).'); } return; }
+      if(!o.ok.includes(cur)){ if(now-lastW>1800){ lastW = now; S.mistake(o.why[cur]); } return; }
+      if(o.kind==='tap'){ if(dn) finish(hit); return; }
+      /* vite: conta la rotazione attorno al centro */
+      const d = h.point.clone().sub(hit.sp.point), ang = Math.atan2(d.dot(hit.t2), d.dot(hit.t1));
+      if(hit.last!=null){ let da = ang-hit.last; if(da>Math.PI) da -= 2*Math.PI; if(da<-Math.PI) da += 2*Math.PI; if(Math.hypot(d.dot(hit.t1), d.dot(hit.t2))>.012) hit.acc += Math.abs(da); }
+      hit.last = ang; const p = Math.min(1, hit.acc/(Math.PI*2*turns));
+      hit.d.forEach(i=>done.setAlpha(i, p*.9)); hit.g.forEach(i=>guide.setAlpha(i, .9*(1-p*.6)));
+      if(p>=1) finish(hit);
+    });
+  }, leave(){}});
+
+
+  G2.stepKit = {orderStep, pickStep, fastenerStep, shuffle, rnd, esc};
+
   G2.playDisassembly = function(cx, part, lvInfo, hooks){
-    const {CLIP} = cx, lvl = (hooks && hooks.lvl) | 0, part0 = part.replace(/_l$/,'');
-    const easy = ()=>!!G2.easy;
-
-    /* ---- ordine da rispettare: si toccano le azioni nell'ordine giusto ---- */
-    const orderStep = o=>({name:o.name, tip:o.tip, layout:'wide', enter(S){
-      const items = o.items.map((it,i)=>({t:it[0], w:it[1], i})); let next = 0;
-      S.html('<h3>'+esc(o.title)+'</h3><p class="gm-note">'+esc(o.note)+'</p>'+shuffle(items).map(it=>'<button type="button" class="gm-q" data-i="'+it.i+'">'+esc(it.t)+'</button>').join('')+'<p class="gm-fb"></p>');
-      const fb = S.panel.querySelector('.gm-fb');
-      S.panel.querySelectorAll('.gm-q').forEach(b=>b.onclick = ()=>{ const i = +b.dataset.i; if(b.disabled) return;
-        if(i===next){ b.disabled = true; b.classList.add('good'); b.textContent = (next+1)+' · '+items[i].t; next++; S.progress(next/items.length); fb.className = 'gm-fb ok'; fb.textContent = items[i].w;
-          if(next===items.length) setTimeout(()=>S.next(), 1100); }
-        else { const why = 'Non ancora. Prima: '+items[next].t.charAt(0).toLowerCase()+items[next].t.slice(1)+'.'; S.mistake(why); b.classList.add('bad'); setTimeout(()=>b.classList.remove('bad'), 500); fb.className = 'gm-fb bad'; fb.textContent = why; } });
-    }});
-
-    /* ---- scelta singola con spiegazione ---- */
-    const pickStep = o=>({name:o.name, tip:o.tip, layout:'wide', enter(S){
-      const opts = shuffle(o.opts);
-      S.html('<h3>'+esc(o.q)+'</h3>'+opts.map((x,i)=>'<button type="button" class="gm-q" data-i="'+i+'">'+esc(x[0])+'</button>').join('')+'<p class="gm-fb"></p>');
-      S.panel.querySelectorAll('.gm-q').forEach(b=>b.onclick = ()=>{ const x = opts[+b.dataset.i], fb = S.panel.querySelector('.gm-fb');
-        if(x[1]){ S.panel.querySelectorAll('.gm-q').forEach(y=>y.disabled = true); b.classList.add('good'); fb.className = 'gm-fb ok'; fb.textContent = x[2]; S.progress(1); setTimeout(()=>S.next(), 1200); }
-        else { b.disabled = true; b.classList.add('bad'); S.mistake(x[2]); fb.className = 'gm-fb bad'; fb.textContent = x[2]; } });
-    }});
-
-    /* ---- elementi da smontare sul pezzo: viti (cerchi col dito), clip e connettori (un tocco) ---- */
-    const fastenerStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
-      const w = S.w, ext = w.frame.ext; let cur = null;
-      S.html('<h3>Cosa usi?</h3><div class="det-tools">'+o.tools.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-count"></p><p class="gm-fb"></p>');
-      const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
-      S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ cur = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
-        if(o.ok.includes(cur)){ fb.className = 'gm-fb ok'; fb.textContent = 'Attrezzo giusto.'; } else { const m = o.why[cur]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
-      const guide = w.dots(520, o.color, LAB.state.mode==='verifica' ? .018 : .026), done = w.dots(520, '#34c759', .03);
-      /* posizioni distanziate, verso i bordi (viti e clip) o dentro il pezzo (connettori) */
-      const T = [], want = o.n, tries = 600; let k = 0;
-      while(T.length<want && k++<tries){
-        const edge = o.where==='edge', side = Math.random()<.5 ? -1 : 1;
-        const a = edge ? (Math.random()<.4 ? -rnd(.6,.8)*ext.u : rnd(-.7,.25)*ext.u) : rnd(-.55,.2)*ext.u;
-        const b = edge ? (a<-.55*ext.u ? rnd(-.7,.7)*ext.v : side*rnd(.55,.75)*ext.v) : rnd(-.5,.5)*ext.v;
-        const sp = w.surface(a, b); if(!sp) continue;
-        if(T.some(t=>t.sp.point.distanceTo(sp.point)<.16)) continue;
-        T.push({a, b, sp, g:[], d:[], acc:0, last:null, done:false}); }
-      const r = o.kind==='screw' ? .03 : .024;
-      T.forEach(t=>{ for(let q=0;q<14;q++){ const an = q/14*Math.PI*2, sp = q===13 ? t.sp : (w.surface(t.a+Math.cos(an)*r*1.15, t.b+Math.sin(an)*r*1.15) || t.sp);
-          const gi = guide.add(sp.point, sp.normal, .9), di = done.add(sp.point, sp.normal, 0); if(gi>=0) t.g.push(gi); if(di>=0) t.d.push(di); } });
-      /* assi locali per misurare l'angolo del dito attorno alla vite */
-      T.forEach(t=>{ const n = t.sp.normal.clone(), ax = Math.abs(n.x)<.9 ? n.clone().set(1,0,0) : n.clone().set(0,1,0); t.t1 = ax.sub(n.clone().multiplyScalar(ax.dot(n))).normalize(); t.t2 = n.clone().cross(t.t1).normalize(); });
-      let nDone = 0, fin = false, lastW = 0; const turns = easy() ? .25 : (o.turns||1.4);
-      const upd = ()=>{ countEl.textContent = o.label+': '+nDone+' / '+T.length; S.progress(nDone/(T.length||1)); };
-      const finish = t=>{ t.done = true; nDone++; t.g.forEach(i=>guide.setAlpha(i,0)); t.d.forEach(i=>done.setAlpha(i,.95)); upd();
-        if(nDone>=T.length && !fin){ fin = true; S.setMove(null); fb.className = 'gm-fb ok'; fb.textContent = o.after; setTimeout(()=>{ guide.remove(); done.remove(); S.next(); }, 900); } };
-      upd();
-      S.setMove((h,e)=>{
-        const now = performance.now(), dn = !e || e.type==='pointerdown';
-        const hit = T.find(t=>!t.done && t.sp.point.distanceTo(h.point) < (o.kind==='screw' ? .06 : .07));
-        if(!hit){ if(dn && now-lastW>1400){ lastW = now; if(cur && o.ok.includes(cur)) LAB.errFlash(o.miss); } T.forEach(t=>{ t.last = null; }); return; }
-        if(!cur){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima l\'attrezzo nel pannello (🧰 Pannello).'); } return; }
-        if(!o.ok.includes(cur)){ if(now-lastW>1800){ lastW = now; S.mistake(o.why[cur]); } return; }
-        if(o.kind==='tap'){ if(dn) finish(hit); return; }
-        /* vite: conta la rotazione attorno al centro */
-        const d = h.point.clone().sub(hit.sp.point), ang = Math.atan2(d.dot(hit.t2), d.dot(hit.t1));
-        if(hit.last!=null){ let da = ang-hit.last; if(da>Math.PI) da -= 2*Math.PI; if(da<-Math.PI) da += 2*Math.PI; if(Math.hypot(d.dot(hit.t1), d.dot(hit.t2))>.012) hit.acc += Math.abs(da); }
-        hit.last = ang; const p = Math.min(1, hit.acc/(Math.PI*2*turns));
-        hit.d.forEach(i=>done.setAlpha(i, p*.9)); hit.g.forEach(i=>guide.setAlpha(i, .9*(1-p*.6)));
-        if(p>=1) finish(hit);
-      });
-    }, leave(){}});
+    const {CLIP} = cx, {orderStep, pickStep, fastenerStep} = G2.stepKit, lvl = (hooks && hooks.lvl) | 0, part0 = part.replace(/_l$/,'');
 
     /* ---- passi ---- */
     const PRE = orderStep({name:'Prepara il lavoro', tip:'Prima di toccare il pezzo si <b>prepara il lavoro</b>: procedura, foto, protezioni e contenitori. Ci sono i <b>DPI</b>: guanti, occhiali e scarpe.', title:'Cosa fai prima di smontare?', note:'Tocca le azioni nell\'ordine giusto.',

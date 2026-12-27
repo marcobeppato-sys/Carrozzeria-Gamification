@@ -64,7 +64,7 @@
       work:'Si '+G('proteggono sempre')+' con nastro e film: i solventi opacizzano il policarbonato.'}
   };
   /* parte mostrata da ciascun pallino della home */
-  const PIN_PART = {smontaggio:'door', lattoneria:'lamiera', levabolli:'roof', carteggiatura:'rear', incartamento:'bumperF', verniciatura:'hood'};
+  const PIN_PART = {smontaggio:'door', lattoneria:'lamiera', cristalli:'windshield', carteggiatura:'rear', incartamento:'bumperF', verniciatura:'hood'};
 
   const list = a => '<ul>'+a.map(x=>'<li>'+x+'</li>').join('')+'</ul>';
   const html = id => { const p = INFO[id.replace(/_l$/,'')]; if(!p) return '';

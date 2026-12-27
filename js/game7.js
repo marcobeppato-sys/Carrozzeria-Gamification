@@ -185,13 +185,14 @@
       const layer = S.w.dots(4200, o.color, o.size||.09), items = [];
       (o.zones||[]).forEach(zn=>{ scat(S, zn, o.n||400).forEach(q=>{ const i = layer.add(q.point, q.normal, o.op==='sub' ? (.5+Math.random()*.3) : 0, o.color); if(i>=0) items.push({i, p:q.point, v:o.op==='sub'?1:0}); }); });
       if(!items.length){ try{ layer.remove(); }catch(_){} S.progress(1); if(o.after) o.after(); setTimeout(then, 150); return; }   // zona senza superficie su questa auto
-      const total = items.length||1; let done = 0, fin = false; const R = o.radius||.18; S.progress(0);
+      const total = items.length||1; let done = 0, fin = false, lastCh = Date.now(), hinted = 0; const R = o.radius||.18; S.progress(0);
       S.setMove(h=>{
         if(fin) return; const pt = h.point; let ch = false;
         for(const g of items){ if(g.p.distanceTo(pt)<R){
           if(o.op==='sub' && g.v>0){ g.v -= .5; if(g.v<=0){ g.v = 0; layer.setAlpha(g.i, 0); done++; } else layer.setAlpha(g.i, .7*g.v); ch = true; }
           else if(o.op==='add' && g.v<1){ g.v = 1; layer.setAlpha(g.i, o.alpha||.9); done++; ch = true; } } }
-        if(!ch) return; const p = done/total; S.progress(p);
+        if(!ch){ if(o.op==='add' && Date.now()-lastCh>2200 && Date.now()-hinted>7000){ hinted = Date.now(); LAB.errFlash('Mancano ancora punti: ruota l\'auto (striscia a sinistra) e scalda anche gli altri lati.'); } return; }
+        lastCh = Date.now(); const p = done/total; S.progress(p);
         if(p>=(EASY?.12:(o.goal||.92))){ fin = true; S.setMove(null); S.progress(1); if(o.op==='sub') items.forEach(g=>layer.setAlpha(g.i,0)); setTimeout(()=>{ try{ layer.remove(); }catch(_){} if(o.after) o.after(); then(); }, 220); }
       });
     }
@@ -304,7 +305,9 @@
       let last = 0;
       S.setMove((h, e)=>{
         const dn = !e || e.type==='pointerdown'; if(!h.part) return;
-        if(dn){ cur = {zi, part:h.part, kind, color:col, text:kind==='text' ? text : (kind==='number' ? num : ''), size:base*scale*.5, rot, p:[h.point.x,h.point.y,h.point.z], n:[h.normal.x,h.normal.y,h.normal.z]}; design.decals.push(cur); sync(); const c = S.panel.querySelector('.gm-note b'); if(c) c.textContent = mine().length; last = Date.now(); return; }
+        if(dn){ const hit = mine().slice().reverse().find(d=>{ const dx = d.p[0]-h.point.x, dy = d.p[1]-h.point.y, dz = d.p[2]-h.point.z; return Math.hypot(dx,dy,dz) < Math.max(.06, (d.size||.1)*.9); });
+          if(hit){ cur = hit; last = Date.now(); S.note && S.note('Trascina per spostare questo adesivo. Tocca fuori per aggiungerne un altro.'); return; }   // premendo su un adesivo lo si sposta, non se ne crea un altro
+          cur = {zi, part:h.part, kind, color:col, text:kind==='text' ? text : (kind==='number' ? num : ''), size:base*scale*.5, rot, p:[h.point.x,h.point.y,h.point.z], n:[h.normal.x,h.normal.y,h.normal.z]}; design.decals.push(cur); sync(); const c = S.panel.querySelector('.gm-note b'); if(c) c.textContent = mine().length; last = Date.now(); return; }
         if(cur && Date.now()-last>50){ cur.part = h.part; cur.p = [h.point.x,h.point.y,h.point.z]; cur.n = [h.normal.x,h.normal.y,h.normal.z]; last = Date.now(); sync(); } });
       draw();
     }
@@ -345,7 +348,7 @@
       S.choice(Q('Perché si fa il post-riscaldamento?','Fissa l\'adesivo e toglie la tensione dalle zone stirate',
         [['Per far brillare di più il colore della pellicola appena applicata','No: non cambia la luce, ma fissa i bordi.'],['Per ammorbidire la vernice sotto la pellicola e farla aderire','No: scalda la pellicola, non la vernice.'],['Per accorciare la durata del lavoro e saltare il controllo finale','No: si fa sempre, prima del controllo finale.']],'Giusto: serve a fissare i bordi e le zone tese.'), ()=>{
         S.layout('full'); S.html('<h3>Scalda bordi e incavi</h3><p class="gm-note">Tieni premuto e passa sui punti evidenziati: scalda poco e spesso.</p>');
-        dotTask(S, {zones:wanted.map(i=>ZID[i]), op:'add', color:'#ff8a3a', alpha:.5, size:.07, n:260, radius:.2, goal:.88, after:()=>{ live.stripe = {...design.stripe}; live.trim = design.trim; refresh(); }}, ()=>S.next()); }); }});
+        dotTask(S, {zones:wanted.map(i=>ZID[i]), op:'add', color:'#ff8a3a', alpha:.5, size:.07, n:260, radius:.26, goal:.8, after:()=>{ live.stripe = {...design.stripe}; live.trim = design.trim; refresh(); }}, ()=>S.next()); }); }});
     choice('Controllo finale', 'Controlla tutto con la luce prima di consegnare.', Q('Che cosa controlli prima di consegnare?',
       'Con luce radente cerco bolle e grinze, poi spiego come lavare l\'auto',
       [['Niente: se il colore è uniforme e senza buchi il lavoro è finito','No: bolle e bordi si vedono solo controllando.'],['Faccio un lavaggio con gli spazzoloni rigidi per verificare che regga','No: gli spazzoloni sollevano i bordi.'],['Passo la cera comune su tutta l\'auto per farla brillare di più','No: la cera comune non va usata subito sulla pellicola.']],
