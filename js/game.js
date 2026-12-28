@@ -281,7 +281,7 @@
           if(best && best.hit>=best.n*.6) best.pts.forEach(([sp,k])=>{ const j = layer.add(sp.point, sp.normal, .95, k%9===0 ? '#ffffff' : (lv.col||'#dfe6ee')); if(j>=0) idx.push({i:j, p:sp.point, left:1}); });
         }
         if(idx.length<25){ LAB.modal('<h2 class="kr">NESSUN DANNO GENERATO</h2><p>Riprova o scegli un\'altra parte.</p>', [{label:'OK', fn:done}]); return; }
-        const total = idx.length; let cleared = 0, wrong = 0, strokes = 0, t0 = 0, warnT0 = 0; const warnOut = m=>{ const n = Date.now(); if(n-warnT0>2500){ warnT0 = n; LAB.errFlash(m); } };
+        const total = idx.length; let cleared = 0, removed = 0, wrong = 0, strokes = 0, t0 = 0, warnT0 = 0; const warnOut = m=>{ const n = Date.now(); if(n-warnT0>2500){ warnT0 = n; LAB.errFlash(m); } };
         const bar = hud.querySelector('.gm-bar i'), pct = hud.querySelector('.gm-pct');
         const R = .03, TOL = .052, GOAL = /[?&]facile\b/.test(location.search) ? .2 : .97;   // raggio del tampone e distanza massima "vicino al graffio"
         const touch = (pt, k)=>{ k = k==null ? 1 : k;
@@ -289,7 +289,7 @@
           for(const g of idx){
             const d = g.p.distanceTo(pt);
             if(d<TOL) near = true;
-            if(g.left>0 && d<R){ if(g.st!==strokes){ g.st = strokes; g.dd = 0; } const d1 = Math.min((lv.dec||.22)*eff.speed*k, Math.max(0, .36-g.dd)); g.dd += d1; g.left -= d1; if(g.left<=0){ g.left = 0; layer.setAlpha(g.i, 0); cleared++; } else layer.setAlpha(g.i, .95*g.left); }
+            if(g.left>0 && d<R){ if(g.st!==strokes){ g.st = strokes; g.dd = 0; } const d1 = Math.min((lv.dec||.22)*eff.speed*k, Math.max(0, .36-g.dd), g.left); g.dd += d1; g.left -= d1; removed += d1; if(g.left<=0){ g.left = 0; layer.setAlpha(g.i, 0); cleared++; } else layer.setAlpha(g.i, .95*g.left); }
           }
           return near;
         };
@@ -316,7 +316,7 @@
           if(near && eff.bad){ wrong++; warnOut('Con questa carta o strumento rovini il pezzo: cambia la scelta.'); trail.add(h.point, h.normal, .6, '#c0392b'); }
           else if(near){ trail.add(h.point, h.normal, .35, '#aab3bd'); }
           else { wrong++; warnOut('Sei fuori dalla zona da lavorare.'); trail.add(h.point, h.normal, .6, '#c0392b'); }
-          const p = cleared/total; bar.style.width = (p*100)+'%'; pct.textContent = Math.round(p*100)+'%';
+          const p = cleared/total, pv = p>=GOAL ? 1 : Math.min(.99, removed/total); bar.style.width = (pv*100)+'%'; pct.textContent = Math.round(pv*100)+'%';
           if(p>=GOAL && !finished){ finished = true; const nx = phase===7 ? 3 : 5; LAB.errFlash && 0; { const t = LAB.el('div','gm-donetoast','✅ Zona carteggiata! Ora: '+(nx===5?'controllo':'pulizia')); root.appendChild(t); setTimeout(()=>t.remove(), 1800); } setTimeout(()=>setPhase(nx), 500); }
         };
         const dn = e=>{ ptrs.add(e.pointerId); if(ptrs.size>1){ down = false; return; } if(mode!=='work' || (phase!==2 && phase!==4 && phase!==7) || e.button!==0) return; work.classList.remove('open'); down = true; last = null; hist = []; strokes++; try{ cv.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); move(e); };
@@ -398,7 +398,7 @@
           bar.style.width = '0%'; pct.textContent = '0%';
           tip.innerHTML = '<b>'+(n===0?'Sgrassa col panno':'Pulisci col panno')+'</b><span>Tieni premuto e passa il panno su tutto il pezzo: la percentuale è in alto.</span>';
           wipeT = G2.makeWipe(W, {color: n===0 ? '#9a8d6c' : '#b8b2a6', size:.03});
-          wipeNext = ()=>{ bar.style.width = (cleared/total*100)+'%'; pct.textContent = Math.round(cleared/total*100)+'%'; if(n===0) setPhase(1); else end(); };
+          wipeNext = ()=>{ bar.style.width = (Math.min(1,removed/total)*100)+'%'; pct.textContent = Math.round(Math.min(1,removed/total)*100)+'%'; if(n===0) setPhase(1); else end(); };
         }
         function setPhase(n){
           phase = n; root.classList.add('working'); root.classList.toggle('wide', n!==2 && n!==7); root.classList.toggle('full', n===2 || n===7); work.classList.toggle('open', n!==7); setTimeout(()=>{ if(W) W.refit(); }, 140);
@@ -407,7 +407,7 @@
           if(n===0||n===3){ const after = n===3; tip.innerHTML = '<b>'+(after?'Pulizia finale':'1 · Sgrassa la zona')+'</b><span>'+(after?'Prima si toglie la polvere di carteggiatura, poi si va avanti.':'Grasso e silicone impastano la carta e si infilano nei graffi.')+'</span>'; askSeq([DEG(after), CLOTH(after)], ()=>startWipe(n)); }
           else if(n===5){ tip.innerHTML = '<b>Controllo</b><span>Prima di finire controlla che non restino segni.</span>'; askSeq([CTRL], ()=>setPhase(6)); }
           else if(n===6){ tip.innerHTML = '<b>Grana fine</b><span>Ora si affina: serve una grana più fine per togliere i segni della carta precedente.</span>'; pick = {}; renderTools(true, true); }
-          else if(n===7){ for(const g of idx){ g.left = 1; layer.setAlpha(g.i, .55); } cleared = 0; finished = false; eff.speed = 1; eff.bad = false; eff.why = ''; bar.style.width = '0%'; pct.textContent = '0%'; tip.innerHTML = '<b>Affina</b><span>Ripassa tutta la zona a <b>piccoli cerchi</b> con la carta fine: servono per togliere i segni lasciati dalla grana precedente.</span>'; panel.innerHTML = '<p class="gm-note">Carta P'+tools.grit+' · a umido · tampone morbido. Fai piccoli cerchi e ripassa più volte.</p>'; }
+          else if(n===7){ for(const g of idx){ g.left = 1; layer.setAlpha(g.i, .55); } cleared = 0; removed = 0; finished = false; eff.speed = 1; eff.bad = false; eff.why = ''; bar.style.width = '0%'; pct.textContent = '0%'; tip.innerHTML = '<b>Affina</b><span>Ripassa tutta la zona a <b>piccoli cerchi</b> con la carta fine: servono per togliere i segni lasciati dalla grana precedente.</span>'; panel.innerHTML = '<p class="gm-note">Carta P'+tools.grit+' · a umido · tampone morbido. Fai piccoli cerchi e ripassa più volte.</p>'; }
           else if(false){ startWipe(n); }
           else if(n===0||n===3){ const Q = LAB.choiceFix(QUESTIONS[n===0?0:1]);
             tip.innerHTML = '<b>'+Q.t+'</b><span>'+Q.tip+'</span>';
