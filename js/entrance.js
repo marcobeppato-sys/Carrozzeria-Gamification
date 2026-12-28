@@ -9,16 +9,10 @@
     '<div class="it-rotate"><div><span>📱↻</span><b>Ruota il telefono in orizzontale</b><small>Il gioco si vive in orizzontale.</small></div></div>';
   const goLandscape = ()=>{ try{ const de = document.documentElement; const p = de.requestFullscreen ? de.requestFullscreen() : null; const lock = ()=>{ try{ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); }catch(_){} }; if(p && p.then) p.then(lock).catch(lock); else lock(); }catch(_){} };
 
-  /* auto 3D che gira lentamente sul fondo, in argento metallizzato */
-  let spinT = 0;
-  const mountHero = box=>{
-    clearInterval(spinT);
-    const st = box.querySelector('.it-car'); if(!st || !LAB.viewer3d || !LAB.viewer3d.mount) return;
-    try{
-      const c = LAB.viewer3d.mount(st, {view:'hero', transparent:true, paint:{color:'#c9ced6', finish:'metallizzato'}, onFail:()=>{}});
-      spinT = setInterval(()=>{ if(!box.isConnected){ clearInterval(spinT); return; } try{ c.spinCar(.7); }catch(_){} }, 40);
-    }catch(_){}
-  };
+  /* auto a fumetto: si rovina, il dito la ripara */
+  let cc = null;
+  const mountHero = box=>{ const st = box.querySelector('.it-car'); if(cc){ try{ cc.destroy(); }catch(_){} cc = null; } if(st && LAB.comicCar) cc = LAB.comicCar(st); };
+  const clearHero = ()=>{ if(cc){ try{ cc.destroy(); }catch(_){} cc = null; } };
   LAB.showEntrance = function(){
     LAB.state.view = 'door';
     document.body.classList.add('gamemode');
@@ -61,7 +55,7 @@
       goLandscape();
       LAB.setMode(b.dataset.m);
       try{ sessionStorage.setItem('lab.entered','1'); }catch(e){}
-      clearInterval(spinT);
+      clearHero();
       LAB.showMap();
     });
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });
