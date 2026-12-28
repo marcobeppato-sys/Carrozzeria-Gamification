@@ -85,3 +85,9 @@
 .it-row .it-m b{font-size:clamp(14px,4.2vh,22px)!important}
 .it-row .it-m small{font-size:clamp(9px,2.2vh,12px)!important}
 .hb-hint{bottom:9%!important}
+/* rettangoli stretti al testo */
+.it-ctl{width:auto!important}
+.it-row{width:auto!important; align-items:flex-start!important}
+.it-row .it-in{width:17ch!important; min-width:0; height:auto!important; padding:.45em .7em!important}
+.it-row .it-modes{width:auto!important; align-items:flex-start!important}
+.it-row .it-m{width:auto!important; max-width:none; padding:.5em .9em!important; white-space:nowrap}
