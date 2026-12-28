@@ -320,7 +320,7 @@
         const dn = !e || e.type==='pointerdown';
         if(dn){ drag = false;
           if(mode==='move'){
-            const hit = mine().slice().reverse().find(d=>{ const dx = d.p[0]-h.point.x, dy = d.p[1]-h.point.y, dz = d.p[2]-h.point.z; return Math.hypot(dx,dy,dz) < Math.max(.06, (d.size||.1)*.9); });
+            let hit = null, bd = 1e9; mine().forEach(d=>{ const dd = Math.hypot(d.p[0]-h.point.x, d.p[1]-h.point.y, d.p[2]-h.point.z); if(dd < Math.max(.06, (d.size||.1)*1.1) && dd<=bd){ bd = dd; hit = d; } });   // si prende l'adesivo più vicino al tocco
             if(hit){ cur = hit; drag = true; rot = cur.rot||0; const rr = S.panel.querySelector('[data-r=r]'); if(rr) rr.value = rot; }
             return; }
           cur = {zi, part:h.part || partId, kind, color:col, text:kind==='text' ? text : (kind==='number' ? num : ''), size:base*scale*.5, rot, p:[h.point.x,h.point.y,h.point.z], n:[h.normal.x,h.normal.y,h.normal.z]};   // ogni tocco ne aggiunge uno
