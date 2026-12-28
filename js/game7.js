@@ -284,6 +284,7 @@
           say('Troppo veloce: si formano le bolle!', 'bad'); lastMsg = Date.now(); }
         else { F.clean(h.point, rW*.9, stroke); if(Date.now()-lastMsg>500) say('Vai piano e con pressione costante'); }
         upd(); }
+      if(/[?&]facile\b/.test(location.search)) window.__finishFilm = ()=>{ if(fin) return; fin = true; S.setMove(null); F.fill(); F.done(); live.zones[zi].on = 1; refresh(); setTimeout(then, 100); };
       upd();
     }
     /* adesivi: scegli un elemento, toccalo sul pezzo (trascina per spostarlo), regola misura e rotazione */
@@ -308,7 +309,8 @@
         b.querySelector('[data-r=r]').oninput = e=>{ rot = +e.target.value; if(cur){ cur.rot = rot; sync(); } };
         b.querySelector('[data-a=undo]').onclick = ()=>{ const l = mine().pop(); if(l){ design.decals.splice(design.decals.indexOf(l),1); cur = null; sync(); draw(); } };
         b.querySelector('[data-a=clear]').onclick = ()=>{ design.decals = design.decals.filter(d=>d.zi!==zi); cur = null; sync(); draw(); };
-        b.querySelector('[data-a=ok]').onclick = ()=>{ S.setMove(null); S.keep(false); then(); }; };
+        let armT = 0; const okb = b.querySelector('[data-a=ok]');
+        okb.onclick = ()=>{ if(!armT){ okb.textContent = mine().length ? 'Confermi? Tocca ancora per proseguire' : 'Nessun adesivo: tocca ancora per proseguire'; okb.classList.add('arm'); armT = setTimeout(()=>{ armT = 0; okb.textContent = 'AVANTI ▶'; okb.classList.remove('arm'); }, 3500); return; } clearTimeout(armT); S.setMove(null); S.keep(false); then(); }; };
       let last = 0, drag = false;
       const put = (d, h)=>{ d.part = h.part || partId; d.p = [h.point.x,h.point.y,h.point.z]; d.n = [h.normal.x,h.normal.y,h.normal.z]; };
       S.setMove((h, e)=>{
