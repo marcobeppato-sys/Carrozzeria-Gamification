@@ -157,7 +157,7 @@
       flash(z){ if(api) api.flash(z); },
       show(v){ state.show = v; if(api) api.show(); },
       home(){ if(api) api.home(); },
-      spinCar(d){ if(api && api.spinCar) api.spinCar(d); },
+      spinCar(d){ if(api && api.spinCar) api.spinCar(d); }, wreck(l){ if(api && api.wreck) api.wreck(l); }, lock(){ if(api && api.lock) api.lock(); },
       focus(id){ if(api) api.focus(id); }, hiInfo(){ return api && api.hiInfo ? api.hiInfo() : null; }, wzDebug(){ return api && api.wzDebug ? api.wzDebug() : null; }, zoneStats(id){ return api && api.zoneStats ? api.zoneStats(id) : null; },
       hasPart(id){ return api ? api.hasPart(id) : true; }, partStat(id){ return api && api.partStat ? api.partStat(id) : null; },
       decals(list){ state.decals = list||[]; if(api) api.decals(state.decals); },
@@ -253,6 +253,46 @@
       paintMats.forEach(m=>{ if(m.userData.wrapOnly) return; if(veh.stripMap && m.map){ m.userData.map0 = m.map; m.map = null; } m.color.set(state.paint.color||'#6b7280'); Object.assign(m, f);
         if(m.specularColor) m.specularColor.set(state.paint.finish==='brillante' ? 0xffffff : state.paint.finish==='metallizzato' ? 0x888888 : 0x180000);
         m.needsUpdate = true; }); }
+
+    /* ---- INCIDENTE (solo vetrina iniziale): la carrozzeria si accartoccia in più punti, da 0 a 6 colpi ---- */
+    let wr = null;
+    function initWreck(){
+      const list = meshes.filter(o=>o.userData.kind==='body' && !o.userData.wrapOnly);
+      const c = bb.getCenter(V()), sz = bb.getSize(V()), L = Math.max(sz.x, sz.y, sz.z);
+      const mk = (fx,fy,fz,r,d)=>{ const p = V(c.x+fx*sz.x, bb.min.y+fy*sz.y, c.z+fz*sz.z); const dir = c.clone().sub(p); dir.y *= .35; dir.normalize(); return {p, dir, r:r*L, d:d*L}; };
+      const hits = [ mk(0,.42,.5,.26,.075), mk(-.5,.45,.32,.22,.07), mk(0,1,.02,.3,.07), mk(.5,.5,-.05,.24,.075), mk(0,.5,-.5,.26,.08), mk(.35,.4,.5,.2,.07) ];
+      const rnd = i=>{ const x = Math.sin(i*127.1+311.7)*43758.5453; return x-Math.floor(x); };
+      wr = {L, items:list.map(m=>{
+        m.geometry = own(m.geometry.clone());   // la geometria in cache è condivisa col gioco: qui se ne usa una copia
+        const P = m.geometry.attributes.position, N0 = m.geometry.attributes.normal.array.slice(), n = P.count, w0 = new Float32Array(n*3), disp = new Float32Array(n*3), idx = new Uint8Array(n), wt = new Float32Array(n);
+        const M = m.matrixWorld, inv = m.matrixWorld.clone().invert(), v = V();
+        for(let i=0;i<n;i++){
+          v.fromBufferAttribute(P,i).applyMatrix4(M); w0[i*3]=v.x; w0[i*3+1]=v.y; w0[i*3+2]=v.z;
+          let best = 0, bi = 0;
+          for(let h=0;h<hits.length;h++){ const dd = v.distanceTo(hits[h].p)/hits[h].r; if(dd<1){ const f = (1-dd*dd); const q = f*f; if(q>best){ best = q; bi = h; } } }
+          idx[i] = bi; wt[i] = best;
+          if(best>0){ const H = hits[bi], k = best*H.d, j = (rnd(i)-.5)*H.d*.5*best;
+            disp[i*3] = H.dir.x*k + (rnd(i+7)-.5)*j; disp[i*3+1] = H.dir.y*k + (rnd(i+13)-.5)*j; disp[i*3+2] = H.dir.z*k + (rnd(i+19)-.5)*j; }
+        }
+        return {m, P, N0, w0, disp, idx, inv, n, base:m.material.color.clone()};
+      })};
+      wr.v = V();
+    }
+    function applyWreck(level){
+      if(!wr) initWreck();
+      const v = wr.v, dark = new THREE.Color(0x2a2420), k = Math.min(1, level/6)*.55;
+      for(const it of wr.items){
+        const {P, w0, disp, idx, inv, n} = it, e = inv.elements;
+        for(let i=0;i<n;i++){
+          const s = Math.max(0, Math.min(1, level - idx[i]));
+          const x = w0[i*3]+disp[i*3]*s, y = w0[i*3+1]+disp[i*3+1]*s, z = w0[i*3+2]+disp[i*3+2]*s;
+          P.setXYZ(i, e[0]*x+e[4]*y+e[8]*z+e[12], e[1]*x+e[5]*y+e[9]*z+e[13], e[2]*x+e[6]*y+e[10]*z+e[14]);
+        }
+        P.needsUpdate = true; if(level>0) it.m.geometry.computeVertexNormals(); else { it.m.geometry.attributes.normal.array.set(it.N0); it.m.geometry.attributes.normal.needsUpdate = true; } it.m.geometry.computeBoundingSphere(); it.m.geometry.computeBoundingBox();
+        it.m.material.color.copy(it.base).lerp(dark, k); it.m.material.roughness = Math.min(1, (it.m.material.roughness||.3) + 0);
+      }
+      draw();
+    }
     applyPaint();
 
     /* ---- WRAPPING: pellicola per zona, disegnata dallo shader della vernice (coordinate nel mondo, senza UV) ---- */
@@ -1075,7 +1115,7 @@
     return {
       dent(){ applyDent(); applyStucco(); }, paint(){ applyPaint(); draw(); }, wrap:applyWrap, decals:setDecals, snapshot, work,
       stucco:applyStucco, coat:applyCoat, cover, clearCovers, show, home,
-      focus,
+      focus, wreck:applyWreck, lock(){ controls.enabled = false; },
       spinCar(deg){ const off = camera.position.clone().sub(controls.target).applyAxisAngle(V(0,1,0), deg*Math.PI/180); camera.position.copy(controls.target).add(off); controls.update(); draw(); },
       hasPart(id){ try{ if((veh.skip||[]).includes(id)) return false; const t = triangles()[id]; if(!t) return false; const n = t.reduce((a,e)=>a+(e[0].userData.kind==='body' ? e[1].length/3 : 0), 0), any = t.some(e=>e[1].length); if(/^fender(_l)?$/.test(id)) return n>=(veh.id==='black-car' ? 30 : 400) && ['toyota-innova','honda-civic','audi-a3-sedan','black-car'].includes(veh.id);   // gli altri modelli hanno il parafango fuso con il resto della scocca
           if(/^rear(_l)?$/.test(id)) return n>=(veh.id==='black-car' ? 30 : 400) && ['toyota-innova','black-car'].includes(veh.id);

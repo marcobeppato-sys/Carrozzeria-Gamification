@@ -42,32 +42,29 @@
 @media (orientation:portrait) and (max-width:900px){ .it-rotate{display:flex} }
 .it-car .v3d,.it-car .v3d-stage{position:absolute; inset:0; background:transparent!important; width:100%; height:100%; aspect-ratio:auto!important; border:0; border-radius:0}
 .it-car .v3d-ui,.it-car .v3d-tip,.it-car .v3d-parts,.it-car .v3d-mark,.it-car .v3d-load{display:none!important}
-/* auto a fumetto */
-.it-car{left:36%!important; right:-2%!important; top:auto!important; bottom:11%!important; height:auto!important; display:flex; align-items:flex-end; justify-content:center}
-.cc-box{position:relative; width:100%; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none; filter:drop-shadow(0 10px 18px #000a)}
-.cc-svg{width:100%; height:auto; display:block; overflow:visible}
-.cc-svg .cc-dmg,.cc-svg #cc-hood,.cc-svg #cc-bumF,.cc-svg #cc-bumR,.cc-svg #cc-spoiler,.cc-svg #cc-w1,.cc-svg #cc-w2,.cc-svg #cc-car,.cc-svg #cc-lamp,.cc-svg #cc-smoke{transition:opacity .5s, transform .55s cubic-bezier(.3,1.5,.5,1)}
-.cc-svg .cc-dmg{opacity:0}
-#cc-smoke{opacity:0}
-.cc-sm{transform-box:fill-box; transform-origin:center; animation:ccsm 2.6s ease-out infinite; opacity:0}
-@keyframes ccsm{0%{transform:translate(0,0) scale(.4); opacity:.9} 100%{transform:translate(-16px,-70px) scale(1.8); opacity:0}}
-.cc-fl{transform-box:fill-box; transform-origin:50% 100%; animation:ccfl .35s ease-in-out infinite alternate}
-.cc-fl2{transform-box:fill-box; transform-origin:50% 100%; animation:ccfl .27s ease-in-out infinite alternate-reverse}
-@keyframes ccfl{from{transform:scale(1,.85)} to{transform:scale(.92,1.15)}}
-.cc-shake{animation:ccshake .45s ease-out}
-@keyframes ccshake{0%{translate:0 0} 15%{translate:-10px 4px} 35%{translate:9px -5px} 55%{translate:-6px 3px} 75%{translate:4px -2px} 100%{translate:0 0}}
-.cc-fx{position:absolute; inset:0; pointer-events:none}
-.cc-boom{position:absolute; width:34%; aspect-ratio:4/3; display:flex; align-items:center; justify-content:center; transform:translate(-30%,0) rotate(-8deg); animation:ccboom 1.4s ease-out forwards}
-.cc-boom svg{position:absolute; inset:0; width:100%; height:100%}
-.cc-boom b{position:relative; font-weight:900; font-style:italic; font-size:clamp(14px,4.4vh,28px); color:#d62f00; -webkit-text-stroke:1.5px #0b0d11; paint-order:stroke fill; letter-spacing:.02em}
-.cc-boom.good b{color:#ff6a13}
-@keyframes ccboom{0%{transform:translate(-30%,0) rotate(-8deg) scale(.2); opacity:0} 15%{transform:translate(-30%,0) rotate(-8deg) scale(1.15); opacity:1} 30%{transform:translate(-30%,0) rotate(-8deg) scale(1)} 80%{opacity:1} 100%{transform:translate(-30%,-14px) rotate(-8deg) scale(1); opacity:0}}
-.cc-spark{position:absolute; color:#fff; text-shadow:0 0 8px #ff8a3d; animation:ccsp .7s ease-out forwards; font-style:normal}
-@keyframes ccsp{from{transform:scale(.3) rotate(0); opacity:1} to{transform:scale(1.4) rotate(90deg); opacity:0}}
-.cc-hint{position:absolute; left:50%; bottom:-6%; transform:translateX(-50%); white-space:nowrap; font-weight:900; font-size:clamp(9px,2.3vh,13px); letter-spacing:.14em; color:#0b0d11; background:#fff; padding:.45em 1em; border:3px solid #0b0d11; animation:cchint 1s ease-in-out infinite alternate; pointer-events:none}
-@keyframes cchint{to{transform:translateX(-50%) translateY(-4px)}}
-.it-t2{font-size:clamp(34px,14vh,92px)!important}
-.it-car{left:43%!important; right:-2%!important}
+/* auto 3D che si rovina */
+.it-car{position:absolute; left:34%!important; right:-8%!important; top:-2%!important; bottom:-4%!important; height:auto!important; z-index:2; display:block!important}
+.hb-box{position:absolute; inset:0; touch-action:none; cursor:grab; user-select:none; -webkit-user-select:none}
+.hb-box .v3d,.hb-box .v3d-stage{position:absolute; inset:0; width:100%; height:100%; background:transparent!important; aspect-ratio:auto!important; border:0; border-radius:0}
+.hb-box canvas{pointer-events:none; width:100%!important; height:100%!important; display:block}
+.hb-box .v3d-ui,.hb-box .v3d-tip,.hb-box .v3d-parts,.hb-box .v3d-mark,.hb-box .v3d-load{display:none!important}
+.hb-fx{position:absolute; inset:0; pointer-events:none; z-index:3}
+.hb-shake{animation:hbsh .45s ease-out}
+@keyframes hbsh{0%{translate:0 0} 15%{translate:-9px 4px} 35%{translate:8px -5px} 55%{translate:-5px 3px} 75%{translate:3px -2px} 100%{translate:0 0}}
+.hb-dust{position:absolute; width:46px; height:46px; margin:-23px; border-radius:50%; background:radial-gradient(#c9ced6cc,#c9ced600 70%); animation:hbd .9s ease-out forwards; filter:blur(2px)}
+@keyframes hbd{from{transform:scale(.3); opacity:1} to{transform:scale(2.4) translateY(-20px); opacity:0}}
+.hb-fx.smoke::before,.hb-fx.smoke::after{content:''; position:absolute; left:58%; top:30%; width:60px; height:60px; border-radius:50%; background:radial-gradient(#8d949f99,#8d949f00 70%); filter:blur(4px); animation:hbs 2.6s ease-out infinite}
+.hb-fx.smoke::after{left:50%; animation-delay:1.3s}
+.hb-fx.heavy::before,.hb-fx.heavy::after{width:90px; height:90px; background:radial-gradient(#2b2f37cc,#2b2f3700 70%)}
+@keyframes hbs{0%{transform:translate(0,0) scale(.4); opacity:.9} 100%{transform:translate(-20px,-90px) scale(2); opacity:0}}
+.hb-spark{position:absolute; color:#fff; text-shadow:0 0 8px #ff8a3d; animation:hbsp .7s ease-out forwards; font-style:normal}
+@keyframes hbsp{from{transform:scale(.3) rotate(0); opacity:1} to{transform:scale(1.4) rotate(90deg); opacity:0}}
+.hb-new{position:absolute; left:50%; top:18%; transform:translateX(-50%) skew(-6deg); font-weight:900; font-style:italic; font-size:clamp(20px,7vh,40px); color:#fff; letter-spacing:.04em; text-shadow:0 0 14px #ff6a13, 3px 3px 0 #0b0d11; animation:hbn 2.2s ease-out forwards; white-space:nowrap}
+@keyframes hbn{0%{opacity:0; transform:translateX(-50%) skew(-6deg) scale(.4)} 15%{opacity:1; transform:translateX(-50%) skew(-6deg) scale(1.1)} 80%{opacity:1} 100%{opacity:0}}
+.hb-hint{position:absolute; left:50%; bottom:11%; transform:translateX(-50%); z-index:4; white-space:nowrap; font-weight:900; font-size:clamp(9px,2.3vh,13px); letter-spacing:.14em; color:#0b0d11; background:#fff; padding:.45em 1em; border-left:5px solid #ff6a13; animation:hbh 1s ease-in-out infinite alternate; pointer-events:none}
+@keyframes hbh{to{transform:translateX(-50%) translateY(-4px)}}
 .it-t2{font-size:clamp(30px,12vh,80px)!important}
 .it-sub{max-width:44vw}.it-txt{max-width:40vw!important}
 .it-in,.it-modes{width:min(300px,38vw)!important}
+.hb-box .v3d{transform:scale(1.32); transform-origin:38% 58%}
+.it-car{pointer-events:none}.hb-box{pointer-events:auto}

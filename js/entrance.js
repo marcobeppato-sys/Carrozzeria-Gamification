@@ -9,10 +9,50 @@
     '<div class="it-rotate"><div><span>📱↻</span><b>Ruota il telefono in orizzontale</b><small>Il gioco si vive in orizzontale.</small></div></div>';
   const goLandscape = ()=>{ try{ const de = document.documentElement; const p = de.requestFullscreen ? de.requestFullscreen() : null; const lock = ()=>{ try{ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); }catch(_){} }; if(p && p.then) p.then(lock).catch(lock); else lock(); }catch(_){} };
 
-  /* auto a fumetto: si rovina, il dito la ripara */
-  let cc = null;
-  const mountHero = box=>{ const st = box.querySelector('.it-car'); if(cc){ try{ cc.destroy(); }catch(_){} cc = null; } if(st && LAB.comicCar) cc = LAB.comicCar(st); };
-  const clearHero = ()=>{ if(cc){ try{ cc.destroy(); }catch(_){} cc = null; } };
+  /* Bugatti Veyron 3D: si accartoccia a colpi, il dito la rimette a posto, poi di nuovo */
+  let hero = null;
+  const clearHero = ()=>{ if(hero){ hero.alive = false; hero.timers.forEach(clearTimeout); clearInterval(hero.spin); try{ hero.car.unmount(); }catch(_){} hero = null; } };
+  const mountHero = box=>{
+    clearHero();
+    const st = box.querySelector('.it-car'); if(!st || !LAB.viewer3d || !LAB.viewer3d.mount) return;
+    st.innerHTML = '<div class="hb-box"><div class="hb-fx"></div><div class="hb-hint" hidden>👆 PASSA IL DITO SULL\'AUTO PER RIPARARLA</div></div>';
+    const hb = st.querySelector('.hb-box'), fx = st.querySelector('.hb-fx'), hint = st.querySelector('.hb-hint');
+    const H = hero = {alive:true, timers:[], spin:0, car:null};
+    const T = (fn,ms)=>{ H.timers.push(setTimeout(()=>{ if(H.alive) fn(); }, ms)); };
+    let level = 0, shown = 0, prog = 0, acc = 0, last = null, hits = 0, ready = false, raf = 0, want = 0;
+    const MAX = 6;
+    const show = n=>{ shown = n; want = n; if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; try{ H.car.wreck(want); }catch(_){} }); fx.classList.toggle('smoke', n>=3); fx.classList.toggle('heavy', n>=5); };
+    const puff = ()=>{ for(let i=0;i<6;i++){ const d = document.createElement('i'); d.className = 'hb-dust'; d.style.left = (30+Math.random()*40)+'%'; d.style.top = (40+Math.random()*25)+'%'; fx.appendChild(d); setTimeout(()=>d.remove(), 900); } };
+    const spark = (px,py)=>{ const s = document.createElement('i'); s.className = 'hb-spark'; s.textContent = '✦'; s.style.left = px+'%'; s.style.top = py+'%'; s.style.fontSize = (10+Math.random()*16)+'px'; fx.appendChild(s); setTimeout(()=>s.remove(), 700); };
+    const hit = ()=>{
+      level++; show(level); hb.classList.remove('hb-shake'); void hb.offsetWidth; hb.classList.add('hb-shake'); puff();
+      if(level>=3) hint.hidden = false;
+      if(level<MAX) T(hit, 1500);
+    };
+    const startDamage = ()=>{ level = 0; prog = 0; acc = 0; show(0); hint.hidden = true; T(hit, 1200); };
+    const repaired = ()=>{
+      level = 0; show(0); hint.hidden = true; H.timers.forEach(clearTimeout); H.timers = [];
+      const f = document.createElement('div'); f.className = 'hb-new'; f.textContent = 'COME NUOVA!'; fx.appendChild(f); setTimeout(()=>f.remove(), 2200);
+      for(let i=0;i<10;i++) spark(10+Math.random()*80, 15+Math.random()*60);
+      T(startDamage, 3200);
+    };
+    const move = e=>{
+      const r = hb.getBoundingClientRect(), x = e.clientX, y = e.clientY;
+      if(last && level>=1 && x>=r.left && x<=r.right && y>=r.top && y<=r.bottom && (e.buttons || e.pointerType!=='mouse')){
+        acc += Math.hypot(x-last.x, y-last.y)/r.width; prog = Math.min(1, acc/2.2); spark((x-r.left)/r.width*100, (y-r.top)/r.height*100);
+        const n = level*(1-prog); if(Math.abs(n-shown)>.05) show(n);
+        if(prog>=1){ last = null; repaired(); return; }
+      }
+      last = {x,y};
+    };
+    hb.addEventListener('pointerdown', e=>{ last = {x:e.clientX, y:e.clientY}; try{ hb.setPointerCapture(e.pointerId); }catch(_){} });
+    hb.addEventListener('pointermove', move);
+    hb.addEventListener('pointerup', ()=>{ last = null; }); hb.addEventListener('pointercancel', ()=>{ last = null; });
+    try{
+      H.car = LAB.viewer3d.mount(hb, {view:'hero', vehicle:'bugatti-veyron', transparent:true, paint:{color:'#d9dde3', finish:'metallizzato'}, onFail:()=>{},
+        onReady:()=>{ if(!H.alive || ready) return; ready = true; try{ H.car.lock(); }catch(_){} H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
+    }catch(_){}
+  };
   LAB.showEntrance = function(){
     LAB.state.view = 'door';
     document.body.classList.add('gamemode');
