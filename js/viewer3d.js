@@ -260,7 +260,7 @@
       const list = meshes.filter(o=>o.userData.kind==='body' && !o.userData.wrapOnly);
       const c = bb.getCenter(V()), sz = bb.getSize(V()), L = Math.max(sz.x, sz.y, sz.z);
       const mk = (fx,fy,fz,r,d)=>{ const p = V(c.x+fx*sz.x, bb.min.y+fy*sz.y, c.z+fz*sz.z); const dir = c.clone().sub(p); dir.y *= .35; dir.normalize(); return {p, dir, r:r*L, d:d*L}; };
-      const hits = [ mk(0,.42,.5,.26,.075), mk(-.5,.45,.32,.22,.07), mk(0,1,.02,.3,.07), mk(.5,.5,-.05,.24,.075), mk(0,.5,-.5,.26,.08), mk(.35,.4,.5,.2,.07) ];
+      const hits = [ mk(0,.42,.5,.26,.05), mk(-.5,.45,.32,.22,.05), mk(0,1,.02,.3,.05), mk(.5,.5,-.05,.24,.05), mk(0,.5,-.5,.26,.055), mk(.35,.4,.5,.2,.045) ];
       const rnd = i=>{ const x = Math.sin(i*127.1+311.7)*43758.5453; return x-Math.floor(x); };
       wr = {L, items:list.map(m=>{
         m.geometry = own(m.geometry.clone());   // la geometria in cache è condivisa col gioco: qui se ne usa una copia

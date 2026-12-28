@@ -91,3 +91,6 @@
 .it-row .it-in{width:17ch!important; min-width:0; height:auto!important; padding:.45em .7em!important}
 .it-row .it-modes{width:auto!important; align-items:flex-start!important}
 .it-row .it-m{width:auto!important; max-width:none; padding:.5em .9em!important; white-space:nowrap}
+/* auto in primo piano, sopra a testi e griglia */
+.it-car{z-index:6!important}
+.hb-fx{z-index:7}
