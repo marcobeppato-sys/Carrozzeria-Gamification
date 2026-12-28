@@ -22,7 +22,7 @@
     const maxW = (innerWidth - menuR*0.55);   // l'auto può passare un po' davanti al menu, non uscire dallo schermo
     s = Math.min(s, maxW/ (2.25*0.30*bx.height) );
     s = Math.max(.9, s); if(Math.abs(1-s)<.03) s = 1.03;
-    const cx = Math.min(innerWidth - hm*1.15, (menuR + innerWidth)/2 + hm*0.1), cy = (t+b)/2 + hm*0.09;
+    const cx = Math.min(innerWidth - hm*1.15, (menuR + innerWidth)/2 + hm*0.1), half = hm*0.62, cy = Math.max(innerHeight*0.05 + half, Math.min(innerHeight*0.97 - half, (t+b)/2 + hm*0.2));
     const fx = (cx - bx.left)/bx.width, fy = (cy - bx.top)/bx.height;
     const ox = Math.max(-2, Math.min(3, (fx - .5*s)/(1-s))), oy = Math.max(-2, Math.min(3, (fy - .5*s)/(1-s)));
     fitS = s; fitO = (ox*100).toFixed(1)+'% '+(oy*100).toFixed(1)+'%';
@@ -90,9 +90,9 @@
       '</div>';
     view.appendChild(box); mountHero(box);
     const num = box.querySelector('.it-mph b'), t0 = performance.now(); let raf = 0;
-    const tick = ()=>{ const k = Math.min(1, (performance.now()-t0)/5000); num.textContent = Math.round(88*k); if(k<1 && box.isConnected) raf = requestAnimationFrame(tick); };
+    const tick = ()=>{ const k = Math.min(1, (performance.now()-t0)/7000); num.textContent = Math.round(88*k); if(k<1 && box.isConnected) raf = requestAnimationFrame(tick); };
     tick();
-    setTimeout(()=>{ if(!box.isConnected) return; cancelAnimationFrame(raf); LAB.showStart(box); }, 5000);
+    setTimeout(()=>{ if(!box.isConnected) return; cancelAnimationFrame(raf); LAB.showStart(box); }, 7000);
     LAB.emit('nav'); LAB.scrollTop();
   };
 
