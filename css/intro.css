@@ -94,3 +94,6 @@
 /* auto in primo piano, sopra a testi e griglia */
 .it-car{z-index:6!important}
 .hb-fx{z-index:7}
+/* auto grande e in primo piano */
+.it-car{left:30%!important; right:-4%!important; top:0!important; bottom:-3%!important}
+.hb-box .v3d{transform:scale(1.16)!important; transform-origin:62% 52%!important}
