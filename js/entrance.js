@@ -21,11 +21,11 @@
     const T = (fn,ms)=>{ H.timers.push(setTimeout(()=>{ if(H.alive) fn(); }, ms)); };
     let level = 0, shown = 0, prog = 0, acc = 0, last = null, hits = 0, ready = false, raf = 0, want = 0;
     const MAX = 6;
-    const show = n=>{ shown = n; want = n; if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; try{ H.car.wreck(want); }catch(_){} }); fx.classList.toggle('smoke', n>=3); fx.classList.toggle('heavy', n>=5); };
+    const show = n=>{ shown = n; want = n; if(!raf) raf = requestAnimationFrame(()=>{ raf = 0; try{ H.car.wreck(want); }catch(_){} }); };
     const puff = ()=>{ for(let i=0;i<6;i++){ const d = document.createElement('i'); d.className = 'hb-dust'; d.style.left = (30+Math.random()*40)+'%'; d.style.top = (40+Math.random()*25)+'%'; fx.appendChild(d); setTimeout(()=>d.remove(), 900); } };
     const spark = (px,py)=>{ const s = document.createElement('i'); s.className = 'hb-spark'; s.textContent = '✦'; s.style.left = px+'%'; s.style.top = py+'%'; s.style.fontSize = (10+Math.random()*16)+'px'; fx.appendChild(s); setTimeout(()=>s.remove(), 700); };
     const hit = ()=>{
-      level++; show(level); hb.classList.remove('hb-shake'); void hb.offsetWidth; hb.classList.add('hb-shake'); puff();
+      level++; show(level); hb.classList.remove('hb-shake'); void hb.offsetWidth; hb.classList.add('hb-shake');
       if(level>=3) hint.hidden = false;
       if(level<MAX) T(hit, 1500);
     };
@@ -61,11 +61,11 @@
     const box = LAB.el('section','intro');
     box.innerHTML = SCENE+
       '<div class="it-wrap it-splash">'+
-        '<p class="it-kicker">CFP ENAIP MAGENTA · SETTORE CARROZZERIA</p>'+
-        '<h1 class="it-title"><span class="it-t1">LABORATORIO</span><span class="it-t2">CARROZZERIA</span><span class="it-t3">GAME</span></h1>'+
-        '<p class="it-sub">Carteggia. Stucca. Vernicia. Wrappa. <b>Hai la mano giusta?</b></p>'+
+        '<div class="it-top"><p class="it-kicker">CFP ENAIP MAGENTA · SETTORE CARROZZERIA</p>'+
+        '<h1 class="it-title"><span class="it-t1">LABORATORIO</span><span class="it-t2">CARROZZERIA</span><span class="it-t3">GAME</span></h1></div>'+
+        '<div class="it-bottom"><p class="it-sub">Carteggia. Stucca. Vernicia. Wrappa. <b>Hai la mano giusta?</b></p>'+
         '<p class="it-txt">La carrozzeria diventa un gioco: lavori su auto 3D vere, impari tecniche, attrezzi e sicurezza e ti guadagni le stelle. Ogni errore si paga.</p>'+
-        '<div class="it-load"><span class="it-mph"><b>0</b> mph</span><div class="it-bar"><i></i></div><small>CARICAMENTO IN OFFICINA…</small></div>'+
+        '<div class="it-load"><span class="it-mph"><b>0</b> mph</span><div class="it-bar"><i></i></div><small>CARICAMENTO IN OFFICINA…</small></div></div>'+
       '</div>';
     view.appendChild(box); mountHero(box);
     const num = box.querySelector('.it-mph b'), t0 = performance.now(); let raf = 0;
@@ -82,12 +82,11 @@
     box.querySelectorAll('.it-wrap').forEach(e=>e.remove());
     const w = LAB.el('div','it-wrap it-start');
     w.innerHTML = '<h2 class="it-h2">CHI GUIDA OGGI?</h2>'+
-      '<input class="it-in" maxlength="40" autocomplete="name" autocapitalize="words" enterkeyhint="done" aria-label="Nome e cognome" placeholder="NOME E COGNOME">'+
-      '<p class="it-err" role="alert" hidden>Servono due parole: nome e cognome.</p>'+
+      '<div class="it-ctl"><div class="it-row"><input class="it-in" maxlength="40" autocomplete="name" autocapitalize="words" enterkeyhint="done" aria-label="Nome e cognome" placeholder="NOME E COGNOME">'+
       '<div class="it-modes">'+
         (locked ? '' : '<button type="button" class="it-m it-m1" data-m="lezione"><b>LEZIONE GUIDATA</b><small>Ti spiega ogni passo, con aiuti e teoria</small></button>')+
         '<button type="button" class="it-m it-m2" data-m="verifica"><b>VERIFICA</b><small>Niente aiuti: conta ogni errore</small></button>'+
-      '</div>';
+      '</div></div><p class="it-err" role="alert" hidden>Servono due parole: nome e cognome.</p></div>';
     box.appendChild(w);
     const inp = w.querySelector('.it-in'), err = w.querySelector('.it-err'); inp.value = LAB.student || '';
     w.querySelectorAll('.it-m').forEach(b=>b.onclick = ()=>{
