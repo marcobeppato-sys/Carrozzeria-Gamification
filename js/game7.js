@@ -247,8 +247,15 @@
       const say = (t, c)=>{ const m = el('spd'); if(m){ m.textContent = t; m.className = 'wr-spd '+(c||''); } };
       const t00 = Date.now(); let prev = null, stroke = 0, fin = false, lastMsg = 0, phase = 1, cov = 0, flip = false, started = false;
       const cw = W.canvas.clientWidth || 600, FAST = cw*.0004;   // pixel al millisecondo: oltre questa velocità si formano bolle
-      S.tip('1 · Stendi la pellicola', 'Tieni premuto da un <b>bordo</b> del pezzo e trascina il dito fino al lato opposto: la pellicola si stende su tutto il pezzo.');
-      say('Parti da un bordo e trascina fino al lato opposto');
+      /* verso di posa: pezzi verticali dal basso verso l'alto; pezzi orizzontali dal bordo verso l'abitacolo verso l'esterno */
+      const en = F.ends(), dy = Math.abs(en[1].y-en[0].y), dl = en[0].distanceTo(en[1]);
+      let reqFlip, dirTxt;
+      if(dy>dl*.5){ reqFlip = en[1].y<en[0].y; dirTxt = 'dal <b>basso</b> verso l\'<b>alto</b>'; }
+      else { reqFlip = Math.hypot(en[1].x,en[1].z)<Math.hypot(en[0].x,en[0].z); dirTxt = 'dal bordo <b>verso l\'abitacolo</b> al bordo <b>esterno</b> (opposto)'; }
+      const dirPlain = dirTxt.replace(/<[^>]+>/g,'');
+      F.hint(reqFlip ? 2 : 1);
+      S.tip('1 · Stendi la pellicola', 'Parti dal bordo <b>arancione</b> e trascina il dito fino al lato opposto, '+dirTxt+'. Una linea arancione segue la pellicola mentre si stende.');
+      say('Parti dal bordo arancione: '+dirPlain);
       const upd = ()=>{ const st = F.stats(), goal = EASY?.12:.93, p = Math.min(1, st.laid/goal)*.85 + (st.laid>=goal ? .15*(st.made? 1-st.bubbles/st.made : 1) : 0);
         el('laid').textContent = phase===1 ? Math.min(100, Math.round(cov*100))+'%' : Math.min(100, Math.round(st.laid*100))+'%'; el('bub').textContent = st.bubbles;
         S.progress(phase===1 ? Math.min(.3, cov*.3) : Math.min(.99, .3+p*.7));
@@ -259,10 +266,10 @@
         if(fin) return; const down = !e || e.type==='pointerdown';
         if(phase===1){
           const u = F.u(h.point);
-          if(down && !started){ const lo = u, hi = 1-u; if(Math.min(lo,hi)>.3){ say('Parti da un bordo del pezzo', 'bad'); return; } flip = hi<lo; started = true; }
+          if(down && !started){ const lo = u, hi = 1-u; if(Math.min(lo,hi)>.3){ say('Parti dal bordo arancione', 'bad'); return; } const fl = hi<lo; if(fl!==reqFlip){ say('Verso sbagliato: parti dal bordo arancione ('+dirPlain+')', 'bad'); LAB.errFlash && LAB.errFlash('Verso di posa sbagliato: parti dal bordo arancione, '+dirPlain+'.'); return; } flip = fl; started = true; }
           if(!started) return; const uu = flip ? 1-u : u;
           if(uu<=cov+.28 && uu+.04>cov){ cov = Math.max(cov, Math.min(1.15, uu+.04)); F.cover(cov, flip); }
-          if(cov>=.9){ cov = 1.2; F.cover(1.2, flip); phase = 2; started = false;
+          if(cov>=.9){ cov = 1.2; F.cover(1.2, flip); phase = 2; started = false; F.hint(0);
             ov.querySelector('[data-k=ph]').textContent = '2 · Appiattisci'; S.tip('2 · Appiattisci la pellicola', 'La pellicola è stesa ma è ancora <b>morbida e grinzosa</b>: passa il dito <b>piano</b> per farla aderire. Se vai troppo veloce si formano le <b>bolle</b>: ripassa più volte lentamente.');
             say('Ora passa il dito piano per farla aderire'); S.setMove(flatten); }
           upd(); return; }

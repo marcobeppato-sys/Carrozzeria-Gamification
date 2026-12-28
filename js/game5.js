@@ -31,7 +31,7 @@
         if(o.gate && !o.gate()){ const n = Date.now(); if(n-warn>2500){ warn = n; S.mistake(o.gateMsg||'Prima completa il passaggio.'); S.note(o.gateMsg||'Prima completa il passaggio.', 'bad'); } return; }
         const pt = h.point; let ch = false;
         for(const g of items){ if(g.p.distanceTo(pt)<R*g.f){
-          if(o.op==='sub' && g.v>0){ g.v -= .5; if(g.v<=0){ g.v = 0; g.L.setAlpha(g.i, 0); done++; } else g.L.setAlpha(g.i, .7*g.v); ch = true; }
+          if(o.op==='sub' && g.v>0){ g.v -= .5; done += .5; if(g.v<=0){ g.v = 0; g.L.setAlpha(g.i, 0); } else g.L.setAlpha(g.i, .7*g.v); ch = true; }
           else if(o.op==='add' && g.v<1){ g.v = 1; g.L.setAlpha(g.i, o.alpha||.9); done++; ch = true; } } }
         if(!ch) return; const p = done/total; S.progress(p);
         if(p>=(EASY?.12:(o.goal||.93))){ fin = true; S.setMove(null); S.progress(1); if(o.op==='sub') items.forEach(g=>g.L.setAlpha(g.i,0)); else items.forEach(g=>g.L.setAlpha(g.i,o.alpha||.9)); setTimeout(()=>{ if(o.keep) o.keep(layer); else layer.remove(); then(); }, 300); }

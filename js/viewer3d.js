@@ -300,11 +300,11 @@
     const WZMAP = id => { const b = String(id).replace(/_l$/,''); return b==='hood' ? 1 : b==='roof' ? 2 : b==='bumperF' ? 3 : b==='bumperR' ? 4 : b==='mirror' ? 5 : b==='tailgate' ? 6 : b==='fender' ? 7 : b==='rear' ? 8 : b==='sill' ? 9 : 0; };
     const WU = {uZon:{value:new Array(10).fill(0)}, uZc1:{value:WZ.map(()=>new THREE.Color(0x888888))}, uZc2:{value:WZ.map(()=>new THREE.Color(0x222222))},
       uZpat:{value:new Array(10).fill(0)}, uZfin:{value:new Array(10).fill(0)}, uStr:{value:new THREE.Vector4(0,.12,0,0)}, uStc:{value:new THREE.Color(0xffffff)},
-      uLayT:{value:new THREE.DataTexture(new Uint8Array(4),1,1)}, uLay:{value:new THREE.Vector4(-1,0,0,0)}, uLayC:{value:new THREE.Vector3()}, uLayU:{value:new THREE.Vector3(1,0,0)}, uLayW:{value:new THREE.Vector3(0,1,0)}, uLayE:{value:new THREE.Vector2(1,1)}};
+      uLayB:{value:.07}, uLayT:{value:new THREE.DataTexture(new Uint8Array(4),1,1)}, uLay:{value:new THREE.Vector4(-1,0,0,0)}, uLayC:{value:new THREE.Vector3()}, uLayU:{value:new THREE.Vector3(1,0,0)}, uLayW:{value:new THREE.Vector3(0,1,0)}, uLayE:{value:new THREE.Vector2(1,1)}};
     WU.uLayT.value.needsUpdate = true;
     const WGLSL = `
       flat varying float vWz; varying vec3 vWP; varying vec3 vWN;
-      uniform float uZon[10]; uniform vec3 uZc1[10]; uniform vec3 uZc2[10]; uniform float uZpat[10]; uniform float uZfin[10]; uniform sampler2D uLayT; uniform vec4 uLay; uniform vec3 uLayC; uniform vec3 uLayU; uniform vec3 uLayW; uniform vec2 uLayE; uniform vec4 uStr; uniform vec3 uStc;
+      uniform float uZon[10]; uniform vec3 uZc1[10]; uniform vec3 uZc2[10]; uniform float uZpat[10]; uniform float uZfin[10]; uniform float uLayB; uniform sampler2D uLayT; uniform vec4 uLay; uniform vec3 uLayC; uniform vec3 uLayU; uniform vec3 uLayW; uniform vec2 uLayE; uniform vec4 uStr; uniform vec3 uStc;
       float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float wn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(wh(i),wh(i+vec2(1,0)),f.x), mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x), f.y); }`;
     function wrapShader(m){
@@ -341,7 +341,8 @@
               float w1 = wn(uv*13.)-.5, w2 = wn(uv*13.+9.)-.5, w3 = wn(uv*31.+3.)-.5;
               normal = normalize(normal - (bu*gx+bw*gy)*3.2*cov + (bu*(w1+w3*.5)+bw*(w2-w3*.5))*loose*1.1);
               col = mix(oCol, col, cov); met = mix(oMet, met, cov); rou = mix(oRou, rou, cov);
-              col = mix(col, col*1.12+vec3(.08), loose*.75); rou = mix(rou, .08, loose*.6);
+              col = mix(col, col*1.12+vec3(.08), loose*.75); col = mix(col, col+vec3(.2), loose*.55); rou = mix(rou, .08, loose*.6);
+              if(uLay.w>.5){ float qs = uLay.w>1.5 ? 1.-q.x : q.x; float hnt = (1.-smoothstep(.02,.07,abs(qs-uLayB)))*(1.-cov); float frt = (uLay.y>-.05 && uLay.y<1.1) ? (1.-smoothstep(.0,.035,abs(qx-uLay.y+.02))) : 0.; col = mix(col, vec3(1.,.55,.05), clamp(hnt*.9+frt*.8,0.,1.)); met = mix(met, 0., clamp(hnt+frt,0.,1.)); rou = mix(rou, .5, clamp(hnt+frt,0.,1.)); }
               col = mix(col, col*1.3+vec3(.14), clamp(b*1.2,0.,1.)*cov); col = mix(col, vec3(.86,.9,1.), clamp(b,0.,1.)*.4*cov); rou = mix(rou, .05, b*cov);
               if(cov<.5) wCC = -1.;
             }
@@ -1101,6 +1102,8 @@
             stats(){ let c = 0; for(let i=0;i<N*N;i++) if(mask[i] && data[i*4]>127) c++; return {laid:total? c/total : 1, bubbles:bub.filter(b=>b.v>0).length, made:bub.length, total}; },
             u(p){ const d = p.clone().sub(center); return d.dot(U)/eu*.5+.5; },
             cover(t, flip){ WU.uLay.value.y = t; WU.uLay.value.z = flip ? 1 : 0; draw(); },
+            hint(s){ let lo = 1, hi = 0; for(let j=0;j<N;j++) for(let i=0;i<N;i++) if(mask[j*N+i]){ lo = Math.min(lo, i/N); hi = Math.max(hi, (i+1)/N); } WU.uLayB.value = s===2 ? (1-hi)+.06 : lo+.06; WU.uLay.value.w = s; draw(); },
+            ends(){ return [center.clone().addScaledVector(U,-eu), center.clone().addScaledVector(U,eu)]; },
             done(){ WU.uLay.value.x = -1; draw(); },
             fill(){ for(let i=0;i<N*N;i++) if(mask[i]) data[i*4] = 255; bub.length = 0; paintG(); touch(); }
           };
