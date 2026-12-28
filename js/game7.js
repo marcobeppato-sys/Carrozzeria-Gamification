@@ -257,7 +257,7 @@
       F.hint(reqFlip ? 2 : 1);
       S.tip('1 · Stendi la pellicola', 'Parti dal bordo <b>arancione</b> e trascina il dito fino al lato opposto, '+dirTxt+'. Una linea arancione segue la pellicola mentre si stende.');
       say('Parti dal bordo arancione: '+dirPlain);
-      const upd = ()=>{ const st = F.stats(), goal = EASY?.12:.93, p = Math.min(1, st.laid/goal)*.85 + (st.laid>=goal ? .15*(st.made? 1-st.bubbles/st.made : 1) : 0);
+      const upd = ()=>{ const st = F.stats(), goal = EASY?.12:.78, p = Math.min(1, st.laid/goal)*.85 + (st.laid>=goal ? .15*(st.made? 1-st.bubbles/st.made : 1) : 0);
         el('laid').textContent = phase===1 ? Math.min(100, Math.round(cov*100))+'%' : Math.min(100, Math.round(st.laid*100))+'%'; el('bub').textContent = st.bubbles;
         S.progress(phase===1 ? Math.min(.3, cov*.3) : Math.min(.99, .3+p*.7));
         if(phase===2 && !fin && st.laid>=goal && st.bubbles===0){ fin = true; recap.push({zi, bub:st.made, secs:Math.round((Date.now()-t00)/1000)}); S.setMove(null); S.progress(1); F.fill(); F.done(); live.zones[zi].on = 1; refresh();
@@ -339,11 +339,11 @@
           S.html('<h3>Preparo il pezzo…</h3>'); S.layout('wide');
           let w = null, partIds = [];
           for(const id of [ZWORK[zi][0]].concat(ZID[zi].filter(x=>!/_l$/.test(x) && x!==ZWORK[zi][0]))){
-            const also = (zi===0 || zi===5 || zi===7 || zi===8 || zi===9) && !CLIP[id] ? ZID[zi].filter(x=>!/_l$/.test(x) && x!==id) : [];   // con il taglio netto si lavora un pezzo solo
-            w = await S.rework({part:id, also, clip:CLIP[id]||null, outward:/^(fender|rear)$/.test(id), zoom:1.05, whole:false}); if(w){ partIds = [id].concat(also); break; } }
+            const also = (zi===0 || zi===7 || zi===8 || zi===9) && !CLIP[id] ? ZID[zi].filter(x=>!/_l$/.test(x) && x!==id) : [];   // con il taglio netto si lavora un pezzo solo
+            w = await S.rework({part:id, also, clip:CLIP[id]||null, outward:/^(fender|rear)$/.test(id), zoom:(zi===2 ? 1.6 : 1.05), whole:false}); if(w){ partIds = [id].concat(also); break; } }
           if(!w){ recap.push({zi, skip:1}); live.zones[zi].on = 1; refresh(); S.progress(1); await S.rework({part:'door', zoom:1.15, whole:true}); setTimeout(()=>S.next(), 200); return; }   // questa auto non ha il pezzo
           S.tip(T[0]+' (solo il pezzo)', 'Il pezzo è isolato: stendi la pellicola e poi appiattiscila.');
-          const pid = partIds[0], optsK = {part:pid, also:partIds.slice(1), clip:CLIP[pid]||null, outward:/^(fender|rear)$/.test(pid), zoom:1.05, whole:false};
+          const pid = partIds[0], optsK = {part:pid, also:partIds.slice(1), clip:CLIP[pid]||null, outward:/^(fender|rear)$/.test(pid), zoom:(zi===2 ? 1.6 : 1.05), whole:false};
           filmTask(S, zi, z, partIds, ()=>{
             S.spin(false);
             decalTask(S, zi, pid, ()=>{
