@@ -189,7 +189,7 @@
     const {THREE, OrbitControls, RoomEnvironment} = window.T;
     const V = (x,y,z)=>new THREE.Vector3(x,y,z);
     const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1, opts.maxPR||1.5));
     renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.92;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 

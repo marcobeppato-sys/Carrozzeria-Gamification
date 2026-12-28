@@ -22,11 +22,14 @@
     const maxW = (innerWidth - menuR*0.55);   // l'auto può passare un po' davanti al menu, non uscire dallo schermo
     s = Math.min(s, maxW/ (2.25*0.30*bx.height) );
     s = Math.max(.9, s); if(Math.abs(1-s)<.03) s = 1.03;
-    const cx = Math.min(innerWidth - hm*1.15, (menuR + innerWidth)/2 + hm*0.1), cy = (t+b)/2;
+    const cx = Math.min(innerWidth - hm*1.15, (menuR + innerWidth)/2 + hm*0.1), cy = (t+b)/2 + hm*0.09;
     const fx = (cx - bx.left)/bx.width, fy = (cy - bx.top)/bx.height;
     const ox = Math.max(-2, Math.min(3, (fx - .5*s)/(1-s))), oy = Math.max(-2, Math.min(3, (fy - .5*s)/(1-s)));
     fitS = s; fitO = (ox*100).toFixed(1)+'% '+(oy*100).toFixed(1)+'%';
-    v.style.setProperty('transform', 'scale('+s.toFixed(3)+')', 'important'); v.style.setProperty('transform-origin', fitO, 'important');
+    /* niente scala CSS (sfoca il disegno): si ingrandisce proprio il riquadro 3D, così si disegna alla risoluzione piena */
+    const px = (k,val)=>v.style.setProperty(k, val+'px', 'important');
+    v.style.setProperty('transform', 'none', 'important'); v.style.setProperty('inset', 'auto', 'important');
+    px('width', bx.width*s); px('height', bx.height*s); px('left', bx.width*ox*(1-s)); px('top', bx.height*oy*(1-s));
   };
   window.addEventListener('resize', ()=>setTimeout(fitHero, 60));
   const clearHero = ()=>{ if(hero){ hero.alive = false; hero.timers.forEach(clearTimeout); clearInterval(hero.spin); try{ hero.car.unmount(); }catch(_){} hero = null; } };
@@ -67,7 +70,7 @@
     hb.addEventListener('pointermove', move);
     hb.addEventListener('pointerup', ()=>{ last = null; }); hb.addEventListener('pointercancel', ()=>{ last = null; });
     try{
-      H.car = LAB.viewer3d.mount(hb, {view:'hero', vehicle:'bugatti-veyron', transparent:true, paint:{color:'#d9dde3', finish:'metallizzato'}, onFail:()=>{},
+      H.car = LAB.viewer3d.mount(hb, {view:'hero', maxPR:2, vehicle:'bugatti-veyron', transparent:true, paint:{color:'#d9dde3', finish:'metallizzato'}, onFail:()=>{},
         onReady:()=>{ if(!H.alive || ready) return; ready = true; setTimeout(()=>{ try{ H.car.lock(); }catch(_){} try{ H.car.dist(1.3); }catch(_){} fitHero(); }, 80); H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
     }catch(_){}
   };
