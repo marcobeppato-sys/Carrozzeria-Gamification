@@ -149,9 +149,51 @@
     /* nessuna domanda durante il lavoro: tutto si fa con gli attrezzi e con le dita */
     const act = (name, tip, note, n, where, tools, why, label, after)=>fast({name, tip, note, kind:'tap', n, where, tools, ok:[tools[0][0]],
       why:Object.fromEntries(tools.slice(1).map(t=>[t[0], why[t[0]]||('Non è l\'attrezzo giusto: '+t[2].toLowerCase()+'.')])), label, after, miss:'Tocca il puntino giallo.'});
-    PRE = act('Prepara il lavoro','Prima del vetro si <b>copre tutto con il telo</b>: <b>plancia</b> e <b>sedili</b>, perché schegge, filo e adesivo li rovinano.','Scegli la protezione e posiziona il telo sui punti gialli: plancia e sedili.',5,'cover',
-      [['telo','🧺','Telo di protezione e nastro di carta','Copre plancia, sedili e cofano'],['nulla','🚫','Niente: il vetro non sporca','Schegge e adesivo rovinano la plancia'],['giornale','🗞️','Giornale sparso','Si sposta e lascia inchiostro']],
-      {nulla:'Senza protezioni schegge, filo e adesivo rovinano plancia e vernice.', giornale:'Il giornale si sposta e lascia inchiostro: serve un telo fissato.'},'Protezioni messe','Plancia e vernice protette.');
+    /* telo di protezione: si sceglie il telo, lo si stende col dito (pellicola trasparente) su plancia e sedili, poi lo si fissa tenendo premuto 1 secondo sui punti gialli */
+    PRE = {name:'Prepara il lavoro', tip:'Prima del vetro si <b>copre tutto con il telo</b>: <b>plancia</b> e <b>sedili</b>, perché schegge, filo e adesivo li rovinano.', layout:'full', enter(S){
+      const w = S.w, TOOLS = [['telo','🧺','Telo trasparente di protezione e nastro di carta','Copre plancia e sedili'],['nulla','🚫','Niente: il vetro non sporca','Schegge e adesivo rovinano la plancia'],['giornale','🗞️','Giornale sparso','Si sposta e lascia inchiostro']],
+        WHY = {nulla:'Senza protezioni schegge, filo e adesivo rovinano plancia e vernice.', giornale:'Il giornale si sposta e lascia inchiostro: serve un telo fissato.'};
+      S.html('<h3>Cosa usi?</h3><div class="det-tools">'+TOOLS.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">Scegli la protezione.</p><p class="gm-count"></p><p class="gm-fb"></p>');
+      const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb'), note = S.panel.querySelector('.gm-note');
+      const pts = []; ['int_dash','int_seats'].forEach(pid=>{ const ext = w.frame.ext; for(let i=0;i<=28;i++) for(let j=0;j<=20;j++){ const sp = w.surfaceOf && w.surfaceOf((-1.1+2.2*i/28)*ext.u, (-1.1+2.2*j/20)*ext.v, pid); if(sp) pts.push(sp); } });
+      for(let k=0; pts.length<80 && k<400; k++){ const sp = G2.glassPick(w, 'cover'); if(sp) pts.push(sp); }
+      const sheet = w.dots(pts.length+20, '#e4f2ff', .15), items = pts.map(sp=>({sp, laid:false, i:sheet.add(sp.point, sp.normal, 0)})).filter(t=>t.i>=0);
+      const spread = (n, minD)=>{ const out = []; items.slice().sort(()=>Math.random()-.5).forEach(t=>{ if(out.length<n && out.every(o=>o.sp.point.distanceTo(t.sp.point)>minD)) out.push(t); }); return out; };
+      const fixG = w.dots(60, '#ffd60a', .085), fixD = w.dots(60, '#34c759', .09), hold = w.dots(12, '#ff9500', .09);
+      let FIX = [];
+      const pickFix = ()=>{ const vis = items.filter(t=>t.seen); const sp2 = (n, minD)=>{ const out = []; vis.slice().sort(()=>Math.random()-.5).forEach(t=>{ if(out.length<n && out.every(o=>o.sp.point.distanceTo(t.sp.point)>minD)) out.push(t); }); return out; };
+        FIX = sp2(6, .5); if(FIX.length<4) FIX = sp2(5, .3); if(FIX.length<3) FIX = sp2(4, .15); if(!FIX.length) FIX = vis.slice(0,3);
+        FIX.forEach(f=>{ f.g = fixG.add(f.sp.point, f.sp.normal, .95); f.d = fixD.add(f.sp.point, f.sp.normal, 0); f.fixed = false; }); if(window.__glS) window.__glS.FIX = FIX; };
+      let phase = 0, laid = 0, fixed = 0, fin = false, holding = null, hT = 0, hInt = 0, lastW = 0, hi = -1;
+      const HOLD = easy() ? 300 : 1000, R = .2, needLay = Math.max(8, Math.floor(items.length*(easy() ? .3 : .5)));
+      const upd = ()=>{ if(phase===1) countEl.textContent = 'Telo steso: '+Math.min(100, Math.round(laid/needLay*100))+'%'; else if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length; S.progress(phase<2 ? .5*Math.min(1, laid/needLay) : .5+.5*fixed/FIX.length); };
+      const cancelHold = ()=>{ if(!holding) return; clearInterval(hInt); holding = null; if(hi>=0){ hold.setAlpha(hi, 0); hi = -1; } if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length+' · tieni premuto più a lungo'; };
+      window.addEventListener('pointerup', cancelHold, true); window.addEventListener('pointercancel', cancelHold, true);
+      const cleanup = ()=>{ window.removeEventListener('pointerup', cancelHold, true); window.removeEventListener('pointercancel', cancelHold, true); clearInterval(hInt); };
+      S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ if(phase>0) return; const id = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
+        if(id==='telo'){ phase = 1; fb.className = 'gm-fb ok'; fb.textContent = 'Telo giusto.'; note.innerHTML = '<b>1 · Stendi il telo:</b> passa il dito su plancia e sedili. Il telo si vede come una <b>pellicola trasparente</b>. Poi <b>tieni premuto 1 secondo</b> sui punti gialli per fissarlo.'; upd(); }
+        else { const m = WHY[id]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
+      S.setMove((h, e)=>{
+        if(fin) return; const now = performance.now(), dn = !e || e.type==='pointerdown';
+        if(phase===0){ if(dn && now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima la protezione nel pannello (🧰 Pannello).'); } return; }
+        if(phase===1){
+          let ch = false; items.forEach(t=>{ const d = t.sp.point.distanceTo(h.point); if(d < .07) t.seen = true; if(!t.laid && d < R){ t.laid = true; laid++; sheet.setAlpha(t.i, .2); ch = true; } });
+          if(ch){ upd(); if(laid>=needLay){ phase = 2; items.forEach(t=>{ if(!t.laid){ t.laid = true; sheet.setAlpha(t.i, .2); } }); pickFix(); note.innerHTML = '<b>2 · Fissa il telo:</b> <b>tieni premuto 1 secondo</b> su ogni punto giallo, senza muovere il dito.'; fb.className = 'gm-fb'; fb.textContent = ''; upd(); } }
+          return; }
+        /* fase 2: pressione prolungata */
+        if(dn){ const f = FIX.filter(x=>!x.fixed).sort((p,q)=>p.sp.point.distanceTo(h.point)-q.sp.point.distanceTo(h.point))[0];
+          if(!f || f.sp.point.distanceTo(h.point) > .14){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Premi proprio su un punto giallo.'); } return; }
+          cancelHold(); holding = f; hT = now; hi = hold.add(f.sp.point, f.sp.normal, .3); countEl.textContent = 'Tieni premuto…';
+          hInt = setInterval(()=>{ const p = Math.min(1, (performance.now()-hT)/HOLD); if(hi>=0) hold.setAlpha(hi, .3+.65*p); countEl.textContent = 'Tieni premuto… '+Math.round(p*100)+'%';
+            if(p>=1){ const ff = holding; clearInterval(hInt); holding = null; hold.setAlpha(hi, 0); hi = -1; ff.fixed = true; fixed++; fixG.setAlpha(ff.g, 0); fixD.setAlpha(ff.d, .95);
+              items.forEach(t=>{ if(t.sp.point.distanceTo(ff.sp.point) < .3) sheet.setAlpha(t.i, .34); }); upd();
+              if(fixed>=FIX.length){ fin = true; S.setMove(null); S.progress(1); fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } } }, 60);
+          return; }
+        if(holding && holding.sp.point.distanceTo(h.point) > .16) cancelHold();
+      });
+      if(/[?&](facile|wtest)\b/.test(location.search)) window.__glS = {S, FIX, items, st:()=>({phase, laid, fixed, need:needLay, holding:!!holding})};
+      upd();
+    }};
     CAM = act('Telecamera ADAS','Se c\'è una <b>telecamera</b> dietro lo specchietto, si segna la posizione e si smonta con cura: dopo il vetro va ricalibrata.','Scegli come la segni e tocca il punto giallo.',1,'top',
       [['nastro','🟨','Nastro di carta e foto della posizione','Si segna senza lasciare segni'],['cutter','🔪','Incisione con il cutter','Graffia plancia e supporto'],['martello','🔨','Colpi per staccarla','Rompe la lente']],
       {cutter:'Il cutter graffia la plancia e il supporto.', martello:'La telecamera non si colpisce: la lente si rovina.'},'Posizione segnata','Telecamera smontata e segnata.');

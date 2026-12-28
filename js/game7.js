@@ -185,6 +185,7 @@
       const layer = S.w.dots(4200, o.color, o.size||.09), items = [];
       (o.zones||[]).forEach(zn=>{ scat(S, zn, o.n||400).forEach(q=>{ const i = layer.add(q.point, q.normal, o.op==='sub' ? (.5+Math.random()*.3) : 0, o.color); if(i>=0) items.push({i, p:q.point, v:o.op==='sub'?1:0}); }); });
       if(!items.length){ try{ layer.remove(); }catch(_){} S.progress(1); if(o.after) o.after(); setTimeout(then, 150); return; }   // zona senza superficie su questa auto
+      if(/[?&](facile|wtest)\b/.test(location.search)) window.__dotS = S;
       const total = items.length||1; let done = 0, fin = false, lastCh = Date.now(), hinted = 0; const R = o.radius||.18; S.progress(0);
       S.setMove(h=>{
         if(fin) return; const pt = h.point; let ch = false;
@@ -284,15 +285,15 @@
           say('Troppo veloce: si formano le bolle!', 'bad'); lastMsg = Date.now(); }
         else { F.clean(h.point, rW*.9, stroke); if(Date.now()-lastMsg>500) say('Vai piano e con pressione costante'); }
         upd(); }
-      if(/[?&]facile\b/.test(location.search)) window.__finishFilm = ()=>{ if(fin) return; fin = true; S.setMove(null); F.fill(); F.done(); live.zones[zi].on = 1; refresh(); setTimeout(then, 100); };
-      if(/[?&]facile\b/.test(location.search)) window.__wr = {W, S, F, rW, zi, st:()=>({phase, cov, started, flip, fin, reqFlip, laid:F.stats()})};
+      if(/[?&](facile|wtest)\b/.test(location.search)) window.__finishFilm = ()=>{ if(fin) return; fin = true; S.setMove(null); F.fill(); F.done(); live.zones[zi].on = 1; refresh(); setTimeout(then, 100); };
+      if(/[?&](facile|wtest)\b/.test(location.search)) window.__wr = {W, S, F, rW, zi, st:()=>({phase, cov, started, flip, fin, reqFlip, laid:F.stats()})};
       upd();
     }
     /* adesivi: scegli un elemento, toccalo sul pezzo (trascina per spostarlo), regola misura e rotazione */
     const DEC_KINDS = [['star','★ Stella'],['bolt','⚡ Fulmine'],['flame','🔥 Fiamma'],['heart','❤ Cuore'],['ring','◯ Cerchio'],['arrow','➤ Freccia'],['stripe','▬ Strisce'],['check','🏁 Scacchi'],['number','7 Numero'],['text','Abc Scritta']];
     const DEC_COL = ['#ffffff','#0b0b0d','#c0121a','#ff6a00','#ffcc00','#1f8a4c','#2ea3e6','#6a2bd0','#ff3d8b','#c9a227'];
     function decalTask(S, zi, partId, then){
-      if(/[?&]facile\b/.test(location.search)) window.__dec = ()=>design.decals.filter(d=>d.zi===zi).map(d=>({...d}));
+      if(/[?&](facile|wtest)\b/.test(location.search)) window.__dec = ()=>design.decals.filter(d=>d.zi===zi).map(d=>({...d}));
       const W = S.w, fr = W.frame, base = Math.max(fr.ext.u, fr.ext.v)*2, mine = ()=>design.decals.filter(d=>d.zi===zi);
       let kind = 'star', col = '#ffffff', scale = .5, rot = 0, text = 'LAB', num = '7', cur = null, mode = 'add';
       S.layout('full'); S.panelOpen(); S.keep(true); S.tip('Personalizza: adesivi', 'Scegli un elemento, poi <b>tocca il punto del pezzo</b> dove metterlo: ogni tocco ne aggiunge uno (trascina per aggiustarlo subito). Per spostare o girare uno già messo, passa a <b>Sposta e ruota</b>, toccalo e usa <b>Rotazione</b>. Il pezzo è già avvolto: gli adesivi vanno sopra.');
@@ -363,8 +364,8 @@
       'Giusto: bordi rimboccati e premuti.'));
     steps.push({name:'Post-riscaldamento', tip:'Ultimo passaggio: scalda <b>bordi e incavi</b> a circa 90-100 gradi, per fissare l\'adesivo.', layout:'wide', enter(S){
       S.choice(Q('Perché si fa il post-riscaldamento?','Fissa l\'adesivo e toglie la tensione dalle zone stirate',
-        [['Per far brillare di più il colore della pellicola appena applicata','No: non cambia la luce, ma fissa i bordi.'],['Per ammorbidire la vernice sotto la pellicola e farla aderire','No: scalda la pellicola, non la vernice.'],['Per accorciare la durata del lavoro e saltare il controllo finale','No: si fa sempre, prima del controllo finale.']],'Giusto: serve a fissare i bordi e le zone tese.'), ()=>{
-        S.layout('full'); S.html('<h3>Scalda bordi e incavi</h3><p class="gm-note">Tieni premuto e passa sui punti evidenziati: scalda poco e spesso.</p>');
+        [['Per far brillare di più il colore della pellicola appena applicata','No: non cambia la luce, ma fissa i bordi.'],['Per ammorbidire la vernice sotto la pellicola e farla aderire','No: scalda la pellicola, non la vernice.'],['Per accorciare la durata del lavoro e saltare il controllo finale','No: si fa sempre, prima del controllo finale.']],'Giusto: serve a fissare i bordi e le zone tese.'), async ()=>{
+        S.layout('full'); S.html('<h3>Preparo l\'auto intera…</h3>'); await S.rework({part:'door', zoom:1.15, whole:true}); S.html('<h3>Scalda bordi e incavi</h3><p class="gm-note">Tieni premuto e passa sui punti evidenziati: scalda poco e spesso.</p>');
         dotTask(S, {zones:wanted.map(i=>ZID[i]), op:'add', color:'#ff8a3a', alpha:.5, size:.07, n:260, radius:.26, goal:.8, after:()=>{ live.stripe = {...design.stripe}; live.trim = design.trim; refresh(); }}, ()=>S.next()); }); }});
     choice('Controllo finale', 'Controlla tutto con la luce prima di consegnare.', Q('Che cosa controlli prima di consegnare?',
       'Con luce radente cerco bolle e grinze, poi spiego come lavare l\'auto',
