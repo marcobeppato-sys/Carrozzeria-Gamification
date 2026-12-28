@@ -63,29 +63,25 @@
 .hb-box .v3d{transform:scale(1.32); transform-origin:38% 58%}
 .it-car{pointer-events:none}.hb-box{pointer-events:auto}
 
-/* ===== layout centrato: auto grande al centro, testi sopra e sotto ===== */
-.it-car{left:0!important; right:0!important; top:7%!important; bottom:1%!important}
-.hb-box{left:8%; right:8%}
-.hb-box .v3d{transform:scale(1.18)!important; transform-origin:50% 52%!important}
-.it-wrap{align-items:center!important; text-align:center!important; padding:2.5vh 5vw!important}
-.it-splash{justify-content:space-between!important}
-.it-splash .it-title{align-items:center}
-.it-splash .it-bottom{display:flex; flex-direction:column; align-items:center}
-.it-splash .it-sub,.it-splash .it-txt{max-width:80vw!important; margin-left:auto; margin-right:auto}
-.it-splash .it-txt{font-size:clamp(9px,2.2vh,13px)}
-.it-load{align-items:center!important; width:min(380px,60vw)!important; margin-top:1.4vh!important}
-.it-start{justify-content:space-between!important}
-.it-start .it-h2{margin:0!important; font-size:clamp(22px,8vh,44px)!important}
-.it-ctl{width:min(760px,92vw); display:flex; flex-direction:column; align-items:center}
-.it-row{display:flex; gap:1.6vw; width:100%; align-items:stretch}
-.it-row .it-in{flex:1.15; width:auto!important; height:auto!important; min-height:clamp(54px,17vh,76px); font-size:clamp(15px,4.2vh,24px)!important; text-align:center!important; padding:0 10px!important; border-width:3px!important}
-.it-row .it-modes{flex:2; width:auto!important; margin:0!important; flex-direction:row!important; gap:1.6vw!important}
-.it-row .it-m{flex:1; padding:1.4vh 12px!important; text-align:center; border-left-width:3px!important; border-top:6px solid #ff6a13!important}
-.it-row .it-m2{border-top-color:#cfd5de!important}
-.it-row .it-m b{font-size:clamp(14px,4.4vh,24px)!important}
-.it-row .it-m small{font-size:clamp(9px,2.3vh,13px)!important}
-.hb-hint{bottom:20%!important}
-.it-splash .it-t1{font-size:clamp(14px,5vh,28px)!important} .it-splash .it-t2{font-size:clamp(28px,10.5vh,66px)!important} .it-splash .it-t3{font-size:clamp(11px,3.4vh,20px)!important; margin-top:.4vh!important}
-.it-splash .it-kicker{margin-bottom:.4vh!important}
+/* ===== layout: testi e menu a sinistra, auto grande a destra ===== */
+.it-car{left:33%!important; right:1%!important; top:2%!important; bottom:0!important}
+.hb-box{left:0; right:0}
+.hb-box .v3d{transform:scale(1.04)!important; transform-origin:50% 55%!important}
+.it-wrap{align-items:flex-start!important; text-align:left!important; padding:3vh 5vw!important; justify-content:center!important}
+.it-splash .it-top,.it-splash .it-bottom{display:flex; flex-direction:column; align-items:flex-start}
+.it-splash .it-title{align-items:flex-start}
+.it-splash .it-t1{font-size:clamp(16px,5.6vh,32px)!important} .it-splash .it-t2{font-size:clamp(30px,12vh,80px)!important} .it-splash .it-t3{font-size:clamp(12px,3.8vh,22px)!important}
+.it-splash .it-sub{max-width:44vw!important; margin:1.8vh 0 .6vh!important}
+.it-splash .it-txt{max-width:38vw!important; margin:0!important; font-size:clamp(9px,2.3vh,14px)}
 .it-splash .it-sub,.it-splash .it-txt,.it-splash .it-mph,.it-splash .it-load small{text-shadow:0 0 6px #000,0 2px 8px #000}
-.it-splash .it-txt{color:#d3d9e2!important}
+.it-load{align-items:flex-start!important; width:min(300px,38vw)!important; margin-top:2.2vh!important}
+.it-start .it-h2{margin:0 0 1.6vh!important; font-size:clamp(24px,9vh,54px)!important}
+.it-ctl{width:min(320px,38vw); display:block}
+.it-row{display:flex; flex-direction:column; gap:1.8vh; width:100%}
+.it-row .it-in{width:100%!important; height:clamp(44px,13vh,60px)!important; font-size:clamp(14px,3.8vh,21px)!important; text-align:left!important; padding:0 14px!important}
+.it-row .it-modes{display:flex; flex-direction:column; gap:1.4vh; width:100%!important; margin:0!important}
+.it-row .it-m{text-align:left; padding:1.4vh 16px!important; border-top-width:2px!important; border-left-width:6px!important}
+.it-row .it-m2{border-top-color:#4a5260!important}
+.it-row .it-m b{font-size:clamp(14px,4.2vh,22px)!important}
+.it-row .it-m small{font-size:clamp(9px,2.2vh,12px)!important}
+.hb-hint{bottom:9%!important}
