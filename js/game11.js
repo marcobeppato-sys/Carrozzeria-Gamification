@@ -28,6 +28,8 @@
   G2.glassPick = (w, mode)=>{
     if(!w.__outl) glassOutline(w);
     const c = w.frame.center, V = w.frame.v, vOf = sp=>sp.point.clone().sub(c).dot(V);
+    const sample = pid=>{ w.__pp = w.__pp||{}; if(!w.__pp[pid]){ const ext = w.frame.ext, L = []; for(let i=0;i<=28;i++) for(let j=0;j<=20;j++){ const sp = w.surfaceOf && w.surfaceOf((-1.1+2.2*i/28)*ext.u, (-1.1+2.2*j/20)*ext.v, pid); if(sp) L.push(sp); } w.__pp[pid] = L; } return w.__pp[pid]; };
+    if(mode==='cover'){ w.__cv = w.__cv||0; const D = sample('int_dash'), Sx = sample('int_seats'); const useSeat = (w.__cv++ % 2) === 1 && Sx.length, L = useSeat ? Sx : (D.length ? D : w.__inner); return L && L.length ? L[Math.floor(Math.random()*L.length)] : null; }
     if(mode==='dash'){ if(!w.__dash){ const ext = w.frame.ext, L = []; for(let i=0;i<=24;i++) for(let j=0;j<=16;j++){ const sp = w.surfaceOf && w.surfaceOf((-1+2*i/24)*ext.u, (-1+2*j/16)*ext.v, 'int_dash'); if(sp) L.push(sp); } w.__dash = L; }
       const L = w.__dash.length ? w.__dash : w.__inner; return L && L.length ? L[Math.floor(Math.random()*L.length)] : null; }
     let L = mode==='inner' ? w.__inner : w.__outl;
@@ -147,7 +149,7 @@
     /* nessuna domanda durante il lavoro: tutto si fa con gli attrezzi e con le dita */
     const act = (name, tip, note, n, where, tools, why, label, after)=>fast({name, tip, note, kind:'tap', n, where, tools, ok:[tools[0][0]],
       why:Object.fromEntries(tools.slice(1).map(t=>[t[0], why[t[0]]||('Non è l\'attrezzo giusto: '+t[2].toLowerCase()+'.')])), label, after, miss:'Tocca il puntino giallo.'});
-    PRE = act('Prepara il lavoro','Prima del vetro si <b>proteggono</b> plancia, sedili e vernice e si indossano guanti antitaglio e occhiali.','Scegli la protezione e tocca ogni punto giallo.',3,'dash',
+    PRE = act('Prepara il lavoro','Prima del vetro si <b>copre tutto con il telo</b>: <b>plancia</b> e <b>sedili</b>, perché schegge, filo e adesivo li rovinano.','Scegli la protezione e posiziona il telo sui punti gialli: plancia e sedili.',5,'cover',
       [['telo','🧺','Telo di protezione e nastro di carta','Copre plancia, sedili e cofano'],['nulla','🚫','Niente: il vetro non sporca','Schegge e adesivo rovinano la plancia'],['giornale','🗞️','Giornale sparso','Si sposta e lascia inchiostro']],
       {nulla:'Senza protezioni schegge, filo e adesivo rovinano plancia e vernice.', giornale:'Il giornale si sposta e lascia inchiostro: serve un telo fissato.'},'Protezioni messe','Plancia e vernice protette.');
     CAM = act('Telecamera ADAS','Se c\'è una <b>telecamera</b> dietro lo specchietto, si segna la posizione e si smonta con cura: dopo il vetro va ricalibrata.','Scegli come la segni e tocca il punto giallo.',1,'top',
@@ -185,7 +187,7 @@
 
     for(let k=steps.length-1;k>=0;k--) if(!steps[k]) steps.splice(k,1);
     steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ try{ if(S.w && S.w.tint && !S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .5); } }catch(_){} return e0.apply(this, arguments); }; });
-    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? (lvl===4 ? 'Casi misti' : 'Lunotto con sbrinatore') : lvInfo.n), workLabel:'🪟 Lavora', part, zoom:.95, clip:CLIP[part0]||null, also:['int_dash'], steps, paint:{...cx.paint},
+    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? (lvl===4 ? 'Casi misti' : 'Lunotto con sbrinatore') : lvInfo.n), workLabel:'🪟 Lavora', part, zoom:.95, clip:CLIP[part0]||null, also:['int_dash','int_seats'], steps, paint:{...cx.paint},
       onFinish:(stars)=>{ hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
   };
 })();
