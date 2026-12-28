@@ -672,3 +672,7 @@ html:has(body.gamemode), body.gamemode{height:100%; margin:0; overflow:hidden; b
 .gm-errs{margin:8px 0;padding:8px 10px;border-radius:10px;background:#3a1418;border:1px solid #ff453a88;font-size:13px;line-height:1.35;text-align:left}
 .gm-errs b{color:#ff8a80}.gm-errs ul{margin:4px 0 0 16px;padding:0}.gm-errs li{margin:3px 0}.gm-errs i{color:#ffd60a;font-style:normal;font-weight:700}
 .gm-errs.ok{background:#12301c;border-color:#30d15888}.gm-errs.ok b{color:#7be495}
+/* wrapping: contatori nella fascia alta (non sopra il pezzo); il messaggio in basso a sinistra */
+.wr-hud{top:3px !important; right:54px !important; flex-wrap:nowrap !important; max-width:none !important; gap:5px !important; z-index:6}
+.wr-hud .wr-fl{flex-direction:row; align-items:center; gap:6px; padding:2px 8px !important} .wr-hud .wr-fl b{font-size:15px !important}
+.wr-hud .wr-spd{position:fixed; left:10px; bottom:8px; right:auto; flex:none !important; width:auto; max-width:46vw; background:#0b1220cc; padding:3px 8px; border-radius:8px; text-align:left}

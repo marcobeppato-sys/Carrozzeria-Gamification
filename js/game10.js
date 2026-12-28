@@ -46,7 +46,7 @@
       const edge = o.where==='edge', side = Math.random()<.5 ? -1 : 1;
       const a = edge ? (Math.random()<.4 ? -rnd(.6,.8)*ext.u : rnd(-.7,.25)*ext.u) : rnd(-.55,.2)*ext.u;
       const b = edge ? (a<-.55*ext.u ? rnd(-.7,.7)*ext.v : side*rnd(.55,.75)*ext.v) : rnd(-.5,.5)*ext.v;
-      const sp = (o.glass && G2.glassPick) ? G2.glassPick(w, edge) : w.surface(a, b); if(!sp) continue;
+      const sp = (o.glass && G2.glassPick) ? G2.glassPick(w, o.where) : w.surface(a, b); if(!sp) continue;
       if(T.some(t=>t.sp.point.distanceTo(sp.point)<.16)) continue;
       T.push({a, b, sp, g:[], d:[], acc:0, last:null, done:false}); }
     const r = o.kind==='screw' ? .03 : .024;

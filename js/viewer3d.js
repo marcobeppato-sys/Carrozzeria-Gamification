@@ -1002,6 +1002,11 @@
           const o2 = center.clone().addScaledVector(U,a).addScaledVector(W,b).addScaledVector(dir,3);
           ray.set(o2, dir.clone().negate()); return hitInfo(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4)));
         },
+        surfaceOf(a, b, pid){   // come surface(), ma cerca il primo punto di un certo pezzo (es. la plancia sotto il vetro)
+          const o2 = center.clone().addScaledVector(U,a).addScaledVector(W,b).addScaledVector(dir,3);
+          ray.set(o2, dir.clone().negate());
+          const idOf = h=>{ for(const id in parts) if(parts[id]===h.object.parent) return id; return null; };
+          return hitInfo(ray.intersectObjects(meshesW,false).find(h=>idOf(h)===pid && !clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4))); },
         dots(n, color, sizeM){ return mkLayer(n, color, sizeM); },
         scatter(n, ids, opt){   // punti a caso sulla superficie esterna dei pezzi indicati (auto intera)
           const A = [], cum = []; let tot = 0; const va = V(), vb = V(), vc = V(), e1 = V(), e2 = V(), nn = V();

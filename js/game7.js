@@ -285,7 +285,7 @@
     function decalTask(S, zi, partId, then){
       const W = S.w, fr = W.frame, base = Math.max(fr.ext.u, fr.ext.v)*2, mine = ()=>design.decals.filter(d=>d.zi===zi);
       let kind = 'star', col = '#ffffff', scale = .5, rot = 0, text = 'LAB', num = '7', cur = null;
-      S.layout('full'); S.panelOpen(); S.keep(true); S.tip('Personalizza: adesivi', 'Scegli un elemento, poi <b>toccalo sul pezzo</b>. Trascina per spostarlo. Il pezzo è già avvolto: gli adesivi vanno sopra.');
+      S.layout('full'); S.panelOpen(); S.keep(true); S.tip('Personalizza: adesivi', 'Scegli un elemento, poi <b>tocca il punto del pezzo</b> dove metterlo: un altro tocco lo sposta, oppure trascinalo. Per aggiungerne un altro, scegli di nuovo l\'elemento. Il pezzo è già avvolto: gli adesivi vanno sopra.');
       const sync = ()=>{ live.decals = clone(design.decals); try{ car.decals(live.decals); }catch(_){} };
       const draw = ()=>{
         const html = '<h3>Adesivi sul pezzo</h3><div class="wr-dk">'+DEC_KINDS.map(k=>'<button type="button" data-k="'+k[0]+'" aria-pressed="'+(k[0]===kind)+'">'+esc(k[1])+'</button>').join('')+'</div>'+
@@ -307,6 +307,7 @@
         const dn = !e || e.type==='pointerdown'; if(!h.part) return;
         if(dn){ const hit = mine().slice().reverse().find(d=>{ const dx = d.p[0]-h.point.x, dy = d.p[1]-h.point.y, dz = d.p[2]-h.point.z; return Math.hypot(dx,dy,dz) < Math.max(.06, (d.size||.1)*.9); });
           if(hit){ cur = hit; last = Date.now(); S.note && S.note('Trascina per spostare questo adesivo. Tocca fuori per aggiungerne un altro.'); return; }   // premendo su un adesivo lo si sposta, non se ne crea un altro
+          if(cur && mine().includes(cur)){ cur.part = h.part; cur.p = [h.point.x,h.point.y,h.point.z]; cur.n = [h.normal.x,h.normal.y,h.normal.z]; last = Date.now(); sync(); return; }   // un tocco sposta quello scelto: per aggiungerne un altro si sceglie di nuovo l'elemento
           cur = {zi, part:h.part, kind, color:col, text:kind==='text' ? text : (kind==='number' ? num : ''), size:base*scale*.5, rot, p:[h.point.x,h.point.y,h.point.z], n:[h.normal.x,h.normal.y,h.normal.z]}; design.decals.push(cur); sync(); const c = S.panel.querySelector('.gm-note b'); if(c) c.textContent = mine().length; last = Date.now(); return; }
         if(cur && Date.now()-last>50){ cur.part = h.part; cur.p = [h.point.x,h.point.y,h.point.z]; cur.n = [h.normal.x,h.normal.y,h.normal.z]; last = Date.now(); sync(); } });
       draw();
