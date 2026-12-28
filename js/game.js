@@ -81,7 +81,7 @@
       '<div class="gm-stage"></div>'+
       '<button class="gm-chip" type="button">🚗 Auto e colore</button>'+
       '<button class="gm-fs" type="button" aria-label="Schermo intero" title="Schermo intero">⛶</button>'+
-      '<button class="gm-door" type="button" aria-label="Torna alla schermata principale (la porta)" title="Torna alla porta">🚪</button>'+
+      '<button class="gm-door" type="button" aria-label="Torna alla schermata iniziale" title="Torna alla schermata iniziale">🏠</button>'+
       '<div class="gm-hint">Trascina per girare l\'auto · rotella per lo zoom</div>'+
       '<aside class="gm-side"></aside>'+
       '<div class="gm-choose" hidden></div>';
@@ -133,7 +133,7 @@
     /* tasto con la porta: torna alla schermata principale */
     root.querySelector('.gm-door').onclick = ()=>{ try{ sessionStorage.removeItem('lab.entered'); sessionStorage.removeItem('lab.resume'); }catch(_){}
       try{ if(LAB.viewer3d && LAB.viewer3d.disposeAll) LAB.viewer3d.disposeAll(); }catch(_){}
-      document.body.classList.remove('gamemode'); LAB.showEntrance(); };
+      document.body.classList.remove('gamemode'); LAB.showStart(); };
 
     /* se la pagina si ricarica (il telefono libera memoria) si riprende da dove si era */
     function keep(){ try{ if(sel.station) sessionStorage.setItem('lab.resume', JSON.stringify({st:sel.station, part:sel.part, dmg:sel.dmg, lvl:sel.lvl})); else sessionStorage.removeItem('lab.resume'); }catch(e){} }
