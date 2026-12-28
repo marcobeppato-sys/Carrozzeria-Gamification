@@ -18,9 +18,9 @@
     if(!v || !hb || !h2 || !ms.length) return;
     const bx = hb.getBoundingClientRect(), t = h2.getBoundingClientRect().top, b = ms[ms.length-1].getBoundingClientRect().bottom, menuR = Math.max.apply(null, [].map.call(document.querySelectorAll('.it-start .it-in,.it-start .it-m'), n=>n.getBoundingClientRect().right));
     if(!bx.height || b<=t) return;
-    let hm = b - t, s = hm/0.44/bx.height;
+    let hm = b - t, s = hm/0.30/bx.height;
     const maxW = (innerWidth - menuR*0.55);   // l'auto può passare un po' davanti al menu, non uscire dallo schermo
-    s = Math.min(s, maxW/ (2.25*0.44*bx.height) );
+    s = Math.min(s, maxW/ (2.25*0.30*bx.height) );
     s = Math.max(.9, s); if(Math.abs(1-s)<.03) s = 1.03;
     const cx = Math.min(innerWidth - hm*1.15, (menuR + innerWidth)/2 + hm*0.1), cy = (t+b)/2;
     const fx = (cx - bx.left)/bx.width, fy = (cy - bx.top)/bx.height;
@@ -68,7 +68,7 @@
     hb.addEventListener('pointerup', ()=>{ last = null; }); hb.addEventListener('pointercancel', ()=>{ last = null; });
     try{
       H.car = LAB.viewer3d.mount(hb, {view:'hero', vehicle:'bugatti-veyron', transparent:true, paint:{color:'#d9dde3', finish:'metallizzato'}, onFail:()=>{},
-        onReady:()=>{ if(!H.alive || ready) return; ready = true; try{ H.car.lock(); }catch(_){} H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
+        onReady:()=>{ if(!H.alive || ready) return; ready = true; setTimeout(()=>{ try{ H.car.lock(); }catch(_){} try{ H.car.dist(1.45); }catch(_){} fitHero(); }, 80); H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
     }catch(_){}
   };
   LAB.showEntrance = function(){
