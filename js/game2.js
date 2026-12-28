@@ -100,7 +100,7 @@
   /* segnale di errore visibile in ogni lavorazione */
   /* punteggio in verifica: percentuale e stelle da 0 a 5, senza elenco degli errori */
   LAB.verScore = function(errs){
-    const pct = Math.max(0, Math.min(100, Math.round(100 - errs*7))), n = pct>=95 ? 5 : pct>=85 ? 4 : pct>=70 ? 3 : pct>=50 ? 2 : 1;
+    const pct = Math.max(40, Math.min(100, Math.round(100 - errs*4))), n = pct>=90 ? 5 : pct>=78 ? 4 : pct>=62 ? 3 : pct>=44 ? 2 : 1;   // chi finisce il lavoro prende almeno il 40% e 1 stella
     return {pct, n, html:'<p class="gm-stars">'+[1,2,3,4,5].map(k=>k<=n?'⭐':'☆').join(' ')+'</p><p class="gm-note vs"><b>'+pct+'%</b> del lavoro · <b>'+n+' stelle su 5</b></p>'};
   };
   /* elenco degli errori della sessione, mostrato nel risultato di ogni lavoro */

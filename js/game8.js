@@ -71,6 +71,8 @@
       ['Guardo solo da lontano: se sembra a posto, entro in cabina', 0, 'No: i varchi piccoli si vedono solo da vicino e dopo la verniciatura è tardi.'],
       ['Aggiungo altra carta sopra, anche dove non serve, per sicurezza', 0, 'No: troppa carta fa pieghe e peso; si controlla, non si copre a caso.'],
       ['Soffio con la pistola ad aria sui bordi per farli aderire', 0, 'No: l\'aria solleva il nastro e porta polvere sul pezzo.']]});
+    const HANDLE = (t,s)=>!EDGE(t,s) && !CURVE(t,s) && !FESS(t,s) && t>.34 && t<.66 && s>.38 && s<.62;
+    const RING = (t,s)=>!EDGE(t,s) && !CURVE(t,s) && !FESS(t,s) && (s<.24||s>.76) && t>=.16 && t<=.84;
     const steps = [clean,
       maskStep('Bordi e guarnizioni', 'Sui bordi dritti serve il <b>nastro di carta da 19-25 mm</b>: segue la linea e copre bene la guarnizione.', EDGE, ['nastro'], 'i bordi', {tools:['fine','nastro','largo','imballo'], why:{
         fine:'Il fine-line (3-6 mm) è per linee nitide e curve: su un bordo lungo e dritto non copre abbastanza.',
@@ -82,6 +84,18 @@
       maskStep('Fessure e battute', 'Nelle fessure e nelle battute si usa il <b>nastro in gommapiuma</b>: sigilla e ammorbidisce la riga di vernice.', FESS, ['foam'], 'le fessure', {tools:['foam','nastro','imballo'], why:{
         nastro:'Il nastro piatto nelle fessure lascia una riga dura di vernice: serve la gommapiuma, che ammorbidisce il bordo.',
         imballo:'Il nastro da imballo lascia colla e non sigilla la fessura.'}})];
+    steps.push(maskStep('Maniglia, serratura e logo', 'Maniglia, serratura e logo si mascherano con il <b>nastro fine-line 3-6 mm</b>, seguendo il contorno: lasciarli scoperti li sporca di vernice.', HANDLE, ['fine'], 'maniglia e dettagli', {tools:['fine','nastro','largo','imballo'], why:{
+      nastro:'Il nastro da 19-25 mm sul contorno di un dettaglio piccolo fa pieghe e lascia varchi.',
+      largo:'Troppo largo: copre anche la zona da verniciare attorno alla maniglia.',
+      imballo:'Il nastro da imballo lascia colla sulla maniglia e sulla vernice.'}}));
+    steps.push(maskStep('Carta di protezione', 'Dopo i bordi si stende la <b>carta da mascheratura</b>: copre la fascia vicina al pezzo, così la nebbia di vernice non la sporca.', RING, ['carta'], 'la fascia vicina', {tools:['carta','giornale','imballo','nastro'], why:{
+      giornale:'Il giornale lascia inchiostro e lascia passare la vernice: serve carta da mascheratura.',
+      imballo:'Il nastro da imballo non è carta e lascia colla sulla vernice.',
+      nastro:'Il nastro da solo non basta per le superfici: serve la carta, fissata con il nastro.'}}));
+    steps.push(maskStep('Fissa la carta', 'La carta si <b>fissa con nastro 19-25 mm</b> su tutto il bordo, senza lasciare varchi: se si alza, la vernice ci passa sotto.', RING, ['nastro'], 'la carta', {tools:['nastro','fine','largo','imballo'], why:{
+      fine:'Il fine-line è troppo stretto per tenere ferma la carta.',
+      largo:'Il nastro largo copre troppo e ostacola la linea di verniciatura.',
+      imballo:'Il nastro da imballo lascia colla e si stacca male.'}}));
     if(lvl>=1) steps.push(maskStep(lvl===1 ? 'Pannelli vicini' : 'Vetri', lvl===1 ? 'Copri la fascia vicina con <b>carta fissata con nastro largo 36-48 mm</b>: la vernice nebulizzata non deve sporcarla.' : 'Copri i <b>vetri</b> con carta fissata con nastro largo.', TOPB2, ['carta','largo'], lvl===1 ? 'il pannello vicino' : 'i vetri', {tools:['carta','largo','fine','giornale'], why:{
       fine:'Il fine-line è troppo stretto: per le grandi superfici servono carta e nastro largo.',
       giornale:'Il giornale lascia inchiostro e lascia passare la vernice.'}}));
