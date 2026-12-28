@@ -77,7 +77,7 @@ body.gamemode .hdr{display:none}
 /* verticale: invito a ruotare */
 .gm-rotate{display:none; position:absolute; inset:0; z-index:20; background:#0b0f16f2; align-items:center; justify-content:center; text-align:center; padding:24px}
 .gm-rotate span{display:block; font-size:56px; margin-bottom:8px} .gm-rotate b{display:block; font-size:22px} .gm-rotate small{color:#9fb0c6}
-@media (orientation:portrait) and (max-width:900px){ .gm-rotate{display:flex} }
+@media (max-aspect-ratio:1/1) and (max-width:900px){ .gm-rotate{display:flex} }
 
 /* telefono in orizzontale: tutto più compatto */
 @media (max-height:520px){
