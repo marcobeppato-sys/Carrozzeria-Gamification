@@ -269,7 +269,7 @@
           if(down && !started){ const lo = u, hi = 1-u; if(Math.min(lo,hi)>.3){ say('Parti dal bordo arancione', 'bad'); return; } const fl = hi<lo; if(fl!==reqFlip){ say('Verso sbagliato: parti dal bordo arancione ('+dirPlain+')', 'bad'); LAB.errFlash && LAB.errFlash('Verso di posa sbagliato: parti dal bordo arancione, '+dirPlain+'.'); return; } flip = fl; started = true; }
           if(!started) return; const uu = flip ? 1-u : u;
           if(uu<=cov+.28 && uu+.04>cov){ cov = Math.max(cov, Math.min(1.15, uu+.04)); F.cover(cov, flip); }
-          if(cov>=.9){ cov = 1.2; F.cover(1.2, flip); phase = 2; started = false; F.hint(0);
+          if(cov>=Math.min(.75, F.reach(flip)*.9)){ cov = 1.2; F.cover(1.2, flip); phase = 2; started = false; F.hint(0);
             ov.querySelector('[data-k=ph]').textContent = '2 · Appiattisci'; S.tip('2 · Appiattisci la pellicola', 'La pellicola è stesa ma è ancora <b>morbida e grinzosa</b>: passa il dito <b>piano</b> per farla aderire. Se vai troppo veloce si formano le <b>bolle</b>: ripassa più volte lentamente.');
             say('Ora passa il dito piano per farla aderire'); S.setMove(flatten); }
           upd(); return; }
@@ -285,24 +285,27 @@
         else { F.clean(h.point, rW*.9, stroke); if(Date.now()-lastMsg>500) say('Vai piano e con pressione costante'); }
         upd(); }
       if(/[?&]facile\b/.test(location.search)) window.__finishFilm = ()=>{ if(fin) return; fin = true; S.setMove(null); F.fill(); F.done(); live.zones[zi].on = 1; refresh(); setTimeout(then, 100); };
+      if(/[?&]facile\b/.test(location.search)) window.__wr = {W, S, F, rW, zi, st:()=>({phase, cov, started, flip, fin, reqFlip, laid:F.stats()})};
       upd();
     }
     /* adesivi: scegli un elemento, toccalo sul pezzo (trascina per spostarlo), regola misura e rotazione */
     const DEC_KINDS = [['star','★ Stella'],['bolt','⚡ Fulmine'],['flame','🔥 Fiamma'],['heart','❤ Cuore'],['ring','◯ Cerchio'],['arrow','➤ Freccia'],['stripe','▬ Strisce'],['check','🏁 Scacchi'],['number','7 Numero'],['text','Abc Scritta']];
     const DEC_COL = ['#ffffff','#0b0b0d','#c0121a','#ff6a00','#ffcc00','#1f8a4c','#2ea3e6','#6a2bd0','#ff3d8b','#c9a227'];
     function decalTask(S, zi, partId, then){
+      if(/[?&]facile\b/.test(location.search)) window.__dec = ()=>design.decals.filter(d=>d.zi===zi).map(d=>({...d}));
       const W = S.w, fr = W.frame, base = Math.max(fr.ext.u, fr.ext.v)*2, mine = ()=>design.decals.filter(d=>d.zi===zi);
-      let kind = 'star', col = '#ffffff', scale = .5, rot = 0, text = 'LAB', num = '7', cur = null;
-      S.layout('full'); S.panelOpen(); S.keep(true); S.tip('Personalizza: adesivi', 'Scegli un elemento, poi <b>tocca il punto del pezzo</b> dove metterlo: ogni tocco ne aggiunge uno. Tocca un adesivo per selezionarlo, trascinalo per spostarlo e usa <b>Rotazione</b> per girarlo. Il pezzo è già avvolto: gli adesivi vanno sopra.');
+      let kind = 'star', col = '#ffffff', scale = .5, rot = 0, text = 'LAB', num = '7', cur = null, mode = 'add';
+      S.layout('full'); S.panelOpen(); S.keep(true); S.tip('Personalizza: adesivi', 'Scegli un elemento, poi <b>tocca il punto del pezzo</b> dove metterlo: ogni tocco ne aggiunge uno (trascina per aggiustarlo subito). Per spostare o girare uno già messo, passa a <b>Sposta e ruota</b>, toccalo e usa <b>Rotazione</b>. Il pezzo è già avvolto: gli adesivi vanno sopra.');
       const sync = ()=>{ live.decals = clone(design.decals); try{ car.decals(live.decals); }catch(_){} };
       const draw = ()=>{
-        const html = '<h3>Adesivi sul pezzo</h3><div class="wr-dk">'+DEC_KINDS.map(k=>'<button type="button" data-k="'+k[0]+'" aria-pressed="'+(k[0]===kind)+'">'+esc(k[1])+'</button>').join('')+'</div>'+
+        const html = '<h3>Adesivi sul pezzo</h3><div class="wr-dm"><button type="button" data-m="add" aria-pressed="'+(mode==='add')+'">➕ Aggiungi</button><button type="button" data-m="move" aria-pressed="'+(mode==='move')+'">✋ Sposta e ruota</button></div><div class="wr-dk">'+DEC_KINDS.map(k=>'<button type="button" data-k="'+k[0]+'" aria-pressed="'+(k[0]===kind)+'">'+esc(k[1])+'</button>').join('')+'</div>'+
           (kind==='text' ? '<label class="wr-dl">Scritta <input type="text" maxlength="12" value="'+esc(text)+'" data-t="text"></label>' : '')+(kind==='number' ? '<label class="wr-dl">Numero <input type="text" maxlength="3" value="'+esc(num)+'" data-t="num"></label>' : '')+
           '<div class="wr-dc">'+DEC_COL.map(c=>'<button type="button" data-c="'+c+'" style="background:'+c+'" aria-pressed="'+(c===col)+'" aria-label="colore"></button>').join('')+'</div>'+
           '<label class="wr-dl">Misura <input type="range" min="12" max="100" value="'+Math.round(scale*100)+'" data-r="s"></label><label class="wr-dl">Rotazione <input type="range" min="-180" max="180" value="'+rot+'" data-r="r"></label>'+
           '<p class="gm-note">Adesivi su questo pezzo: <b>'+mine().length+'</b></p><div class="wr-da"><button type="button" data-a="undo">↩ Annulla ultimo</button><button type="button" data-a="clear">🗑 Togli tutti</button></div><button class="gm-go" type="button" data-a="ok">AVANTI ▶</button>';
         S.html(html); const b = S.panel;
-        b.querySelectorAll('[data-k]').forEach(x=>x.onclick = ()=>{ kind = x.dataset.k; cur = null; draw(); });
+        b.querySelectorAll('[data-m]').forEach(x=>x.onclick = ()=>{ mode = x.dataset.m; draw(); });
+        b.querySelectorAll('[data-k]').forEach(x=>x.onclick = ()=>{ kind = x.dataset.k; cur = null; mode = 'add'; draw(); });
         b.querySelectorAll('[data-c]').forEach(x=>x.onclick = ()=>{ col = x.dataset.c; if(cur){ cur.color = col; sync(); } draw(); });
         b.querySelectorAll('[data-t]').forEach(x=>x.oninput = ()=>{ if(x.dataset.t==='text') text = x.value || ' '; else num = x.value || '0'; if(cur){ cur.text = kind==='text' ? text : num; sync(); } });
         b.querySelector('[data-r=s]').oninput = e=>{ scale = e.target.value/100; if(cur){ cur.size = base*scale*.5; sync(); } };
@@ -316,9 +319,11 @@
       S.setMove((h, e)=>{
         const dn = !e || e.type==='pointerdown';
         if(dn){ drag = false;
-          const hit = mine().slice().reverse().find(d=>{ const dx = d.p[0]-h.point.x, dy = d.p[1]-h.point.y, dz = d.p[2]-h.point.z; return Math.hypot(dx,dy,dz) < Math.max(.06, (d.size||.1)*.9); });
-          if(hit){ cur = hit; drag = true; rot = cur.rot||0; const rr = S.panel.querySelector('[data-r=r]'); if(rr) rr.value = rot; return; }   // premendo su un adesivo lo si seleziona e si sposta
-          cur = {zi, part:h.part || partId, kind, color:col, text:kind==='text' ? text : (kind==='number' ? num : ''), size:base*scale*.5, rot, p:[h.point.x,h.point.y,h.point.z], n:[h.normal.x,h.normal.y,h.normal.z]};   // ogni tocco su un punto libero aggiunge l'adesivo scelto
+          if(mode==='move'){
+            const hit = mine().slice().reverse().find(d=>{ const dx = d.p[0]-h.point.x, dy = d.p[1]-h.point.y, dz = d.p[2]-h.point.z; return Math.hypot(dx,dy,dz) < Math.max(.06, (d.size||.1)*.9); });
+            if(hit){ cur = hit; drag = true; rot = cur.rot||0; const rr = S.panel.querySelector('[data-r=r]'); if(rr) rr.value = rot; }
+            return; }
+          cur = {zi, part:h.part || partId, kind, color:col, text:kind==='text' ? text : (kind==='number' ? num : ''), size:base*scale*.5, rot, p:[h.point.x,h.point.y,h.point.z], n:[h.normal.x,h.normal.y,h.normal.z]};   // ogni tocco ne aggiunge uno
           design.decals.push(cur); drag = true; sync(); const c = S.panel.querySelector('.gm-note b'); if(c) c.textContent = mine().length; return; }
         if(drag && cur && Date.now()-last>50){ put(cur, h); last = Date.now(); sync(); } });
       draw();

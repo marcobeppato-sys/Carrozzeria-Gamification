@@ -676,3 +676,6 @@ html:has(body.gamemode), body.gamemode{height:100%; margin:0; overflow:hidden; b
 .wr-hud{top:3px !important; right:54px !important; flex-wrap:nowrap !important; max-width:none !important; gap:5px !important; z-index:6}
 .wr-hud .wr-fl{flex-direction:row; align-items:center; gap:6px; padding:2px 8px !important} .wr-hud .wr-fl b{font-size:15px !important}
 .wr-hud .wr-spd{position:fixed; left:10px; bottom:8px; right:auto; flex:none !important; width:auto; max-width:46vw; background:#0b1220cc; padding:3px 8px; border-radius:8px; text-align:left}
+.wr-dm{display:grid; grid-template-columns:1fr 1fr; gap:6px; margin:0 0 8px}
+.gm-work .wr-dm button{margin:0; padding:8px 4px; border-radius:8px; border:1px solid #33405e; background:#1b2338; color:#e8edf7; font:inherit; font-size:13px; font-weight:800; cursor:pointer}
+.gm-work .wr-dm button[aria-pressed=true]{border-color:#ff7a1a; background:#3a2616}

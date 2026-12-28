@@ -342,7 +342,7 @@
               normal = normalize(normal - (bu*gx+bw*gy)*3.2*cov + (bu*(w1+w3*.5)+bw*(w2-w3*.5))*loose*1.1);
               col = mix(oCol, col, cov); met = mix(oMet, met, cov); rou = mix(oRou, rou, cov);
               col = mix(col, col*1.12+vec3(.08), loose*.75); col = mix(col, col+vec3(.2), loose*.55); rou = mix(rou, .08, loose*.6);
-              if(uLay.w>.5){ float qs = uLay.w>1.5 ? 1.-q.x : q.x; float hnt = (1.-smoothstep(.02,.07,abs(qs-uLayB)))*(1.-cov); float frt = (uLay.y>-.05 && uLay.y<1.1) ? (1.-smoothstep(.0,.035,abs(qx-uLay.y+.02))) : 0.; col = mix(col, vec3(1.,.55,.05), clamp(hnt*.9+frt*.8,0.,1.)); met = mix(met, 0., clamp(hnt+frt,0.,1.)); rou = mix(rou, .5, clamp(hnt+frt,0.,1.)); }
+              if(uLay.w>.5){ float qs = uLay.w>1.5 ? 1.-q.x : q.x; float hnt = (1.-smoothstep(.03,.1,abs(qs-uLayB)))*(1.-cov); float frt = (uLay.y>-.05 && uLay.y<1.1) ? (1.-smoothstep(.0,.035,abs(qx-uLay.y+.02))) : 0.; col = mix(col, vec3(1.,.55,.05), clamp(hnt*.9+frt*.8,0.,1.)); met = mix(met, 0., clamp(hnt+frt,0.,1.)); rou = mix(rou, .5, clamp(hnt+frt,0.,1.)); }
               col = mix(col, col*1.3+vec3(.14), clamp(b*1.2,0.,1.)*cov); col = mix(col, vec3(.86,.9,1.), clamp(b,0.,1.)*.4*cov); rou = mix(rou, .05, b*cov);
               if(cov<.5) wCC = -1.;
             }
@@ -1102,7 +1102,10 @@
             stats(){ let c = 0; for(let i=0;i<N*N;i++) if(mask[i] && data[i*4]>127) c++; return {laid:total? c/total : 1, bubbles:bub.filter(b=>b.v>0).length, made:bub.length, total}; },
             u(p){ const d = p.clone().sub(center); return d.dot(U)/eu*.5+.5; },
             cover(t, flip){ WU.uLay.value.y = t; WU.uLay.value.z = flip ? 1 : 0; draw(); },
-            hint(s){ let lo = 1, hi = 0; for(let j=0;j<N;j++) for(let i=0;i<N;i++) if(mask[j*N+i]){ lo = Math.min(lo, i/N); hi = Math.max(hi, (i+1)/N); } WU.uLayB.value = s===2 ? (1-hi)+.06 : lo+.06; WU.uLay.value.w = s; draw(); },
+            hint(s){ const col = new Array(N).fill(0); let tot = 0; for(let j=0;j<N;j++) for(let i=0;i<N;i++) if(mask[j*N+i]){ col[i]++; tot++; }
+              const edge = (rev)=>{ let a = 0; for(let k=0;k<N;k++){ const i = rev ? N-1-k : k; a += col[i]; if(a>=tot*.06) return (k+.5)/N; } return .08; };
+              WU.uLayB.value = Math.max(.07, edge(s===2)) + .02; WU.uLay.value.w = s; draw(); },
+            reach(rev){ const col = new Array(N).fill(0); let tot = 0; for(let j=0;j<N;j++) for(let i=0;i<N;i++) if(mask[j*N+i]){ col[i]++; tot++; } let a = 0; for(let k=0;k<N;k++){ const i = rev ? N-1-k : k; a += col[i]; if(a>=tot*.94) return (k+.5)/N; } return 1; },
             ends(){ return [center.clone().addScaledVector(U,-eu), center.clone().addScaledVector(U,eu)]; },
             done(){ WU.uLay.value.x = -1; draw(); },
             fill(){ for(let i=0;i<N*N;i++) if(mask[i]) data[i*4] = 255; bub.length = 0; paintG(); touch(); }
