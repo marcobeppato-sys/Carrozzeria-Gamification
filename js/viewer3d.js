@@ -1016,6 +1016,9 @@
             const T = A[lo]; let u = Math.random(), v = Math.random(); if(u+v>1){ u = 1-u; v = 1-v; }
             out.push({point:V(T[0]+u*(T[3]-T[0])+v*(T[6]-T[0]), T[1]+u*(T[4]-T[1])+v*(T[7]-T[1]), T[2]+u*(T[5]-T[2])+v*(T[8]-T[2])), normal:V(T[9],T[10],T[11])}); }
           return out; },
+        tint(hex, op){   // vetro ben visibile nella vista di lavoro: azzurro semi-trasparente (si ripristina all'uscita)
+          meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass') return; restore.push([m, m.material]);
+            m.material = new THREE.MeshBasicMaterial({color:hex||0x7fd0ff, transparent:true, opacity:op||.45, side:THREE.DoubleSide, depthWrite:false, clippingPlanes:clipPl}); }); draw(); },
         mode(m){ const wk = m!=='orbit'; controls.enabled = !locked || m==='orbit'; controls.enableRotate = !wk; controls.enableZoom = true; controls.enablePan = wk; controls.screenSpacePanning = true;
           controls.touches = wk ? {ONE:-1, TWO:THREE.TOUCH.DOLLY_PAN} : {ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_ROTATE}; controls.mouseButtons = wk ? {LEFT:-1, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN} : {LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN}; canvas.style.cursor = wk ? 'crosshair' : 'grab'; },
         zoom(f){ const off = camera.position.clone().sub(controls.target), r = off.length(), r2 = Math.max(controls.minDistance||.2, Math.min(controls.maxDistance||50, r/f)); camera.position.copy(controls.target).addScaledVector(off.normalize(), r2); controls.update(); draw(); },

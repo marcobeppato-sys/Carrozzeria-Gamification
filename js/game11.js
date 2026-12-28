@@ -5,17 +5,36 @@
   const easy = ()=>!!G2.easy;
 
   /* ---- passo che si compie seguendo con il dito tutto il bordo del vetro ---- */
+  /* bordo vero del vetro: si campiona il pezzo a griglia, si prende la zona connessa al centro (senza pezzetti staccati) e se ne segue il contorno */
+  const glassOutline = w=>{
+    const ext = w.frame.ext, GX = 48, GY = 32, grid = [], key = (i,j)=>i*100+j;
+    for(let i=0;i<=GX;i++){ grid[i] = []; for(let j=0;j<=GY;j++){ grid[i][j] = w.surface((-1.15+2.3*i/GX)*ext.u, (-1.15+2.3*j/GY)*ext.v) || null; } }
+    let si = -1, sj = -1, best = 1e9;
+    for(let i=0;i<=GX;i++) for(let j=0;j<=GY;j++) if(grid[i][j]){ const d = Math.hypot(i-GX/2, (j-GY/2)*1.4); if(d<best){ best = d; si = i; sj = j; } }
+    if(si<0) return [];
+    const comp = new Set([key(si,sj)]), q = [[si,sj]];
+    while(q.length){ const [i,j] = q.pop(); [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(([di,dj])=>{ const a = i+di, b = j+dj; if(a<0||b<0||a>GX||b>GY||!grid[a][b]||comp.has(key(a,b))) return; comp.add(key(a,b)); q.push([a,b]); }); }
+    const cells = [...comp].map(k=>[Math.floor(k/100), k%100]);
+    const cx = cells.reduce((s,c)=>s+c[0],0)/cells.length, cy = cells.reduce((s,c)=>s+c[1],0)/cells.length;
+    const edge = cells.filter(([i,j])=>[[1,0],[-1,0],[0,1],[0,-1]].some(([di,dj])=>!comp.has(key(i+di,j+dj))));
+    const bins = edge.map(([i,j])=>({i, j, ang:Math.atan2((j-cy)*1.4, i-cx)})).sort((p,q)=>p.ang-q.ang);
+    const picked = []; bins.forEach(c=>{ const l = picked[picked.length-1]; if(!l || Math.hypot(c.i-l.i, c.j-l.j)>=1.6) picked.push(c); });
+    bins.length = 0; picked.forEach(c=>bins.push(c));
+    const eset = new Set(edge.map(([i,j])=>key(i,j)));
+    w.__inner = cells.filter(([i,j])=>!eset.has(key(i,j)) && [[2,0],[-2,0],[0,2],[0,-2]].every(([di,dj])=>comp.has(key(i+di,j+dj)))).map(([i,j])=>grid[i][j]).filter(Boolean);
+    const outl = bins.map(({i,j})=>{ const dx = cx-i, dy = cy-j, L = Math.hypot(dx,dy)||1, a = Math.round(i+dx/L*1.2), b = Math.round(j+dy/L*1.2); return (comp.has(key(a,b)) && grid[a][b]) || grid[i][j]; });
+    w.__outl = outl; return outl;
+  };
+  G2.glassPick = (w, edge)=>{ if(!w.__outl) glassOutline(w); const L = edge ? w.__outl : w.__inner; return L && L.length ? L[Math.floor(Math.random()*L.length)] : null; };
+
   const traceStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
     const w = S.w, ext = w.frame.ext; let cur = null, lastW = 0;
     S.html('<h3>Cosa usi?</h3><div class="det-tools">'+o.tools.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-count"></p><p class="gm-fb"></p>');
     const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
     S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ cur = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
       if(o.ok.includes(cur)){ fb.className = 'gm-fb ok'; fb.textContent = 'Attrezzo giusto.'; } else { const m = o.why[cur]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
-    const k = o.inset || .8, N = 64, P = [];
-    for(let i=0;i<N;i++){ const t = i/N*4, side = Math.floor(t), f = t-side; let a, b;
-      if(side===0){ a = -1+2*f; b = -1; } else if(side===1){ a = 1; b = -1+2*f; } else if(side===2){ a = 1-2*f; b = 1; } else { a = -1; b = 1-2*f; }
-      const sp = w.surface(a*k*ext.u, b*k*ext.v); if(sp) P.push({sp, done:false, gi:-1, di:-1}); }
-    const guide = w.dots(160, o.color||'#ffd60a', .03), done = w.dots(160, o.done||'#34c759', o.big ? .045 : .035);
+    const P = glassOutline(w).map(sp=>({sp, done:false, gi:-1, di:-1}));
+    const guide = w.dots(320, o.color||'#ffd60a', .045), done = w.dots(320, o.done||'#34c759', .05);
     P.forEach(p=>{ p.gi = guide.add(p.sp.point, p.sp.normal, .9); p.di = done.add(p.sp.point, p.sp.normal, 0); });
     let nDone = 0, fin = false;
     const need = Math.max(4, Math.floor(P.length*(easy() ? .5 : .93)));
@@ -23,11 +42,11 @@
     upd();
     S.setMove(h=>{
       const now = performance.now();
-      let near = false; P.forEach(p=>{ if(p.sp.point.distanceTo(h.point) < .075) near = true; });
+      let near = false; P.forEach(p=>{ if(p.sp.point.distanceTo(h.point) < .1) near = true; });
       if(!near){ return; }
       if(!cur){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima l\'attrezzo nel pannello (🧰 Pannello).'); } return; }
       if(!o.ok.includes(cur)){ if(now-lastW>1800){ lastW = now; S.mistake(o.why[cur]); } return; }
-      P.forEach(p=>{ if(!p.done && p.sp.point.distanceTo(h.point) < .075){ p.done = true; nDone++; guide.setAlpha(p.gi,0); done.setAlpha(p.di,.95); } });
+      P.forEach(p=>{ if(!p.done && p.sp.point.distanceTo(h.point) < .1){ p.done = true; nDone++; guide.setAlpha(p.gi,0); done.setAlpha(p.di,.95); } });
       upd();
       if(nDone>=need && !fin){ fin = true; S.setMove(null); fb.className = 'gm-fb ok'; fb.textContent = o.after; setTimeout(()=>{ guide.remove(); done.remove(); S.next(); }, 900); }
     });
@@ -51,7 +70,7 @@
   G2.playGlass = function(cx, part, lvInfo, hooks){
     const {CLIP} = cx, {orderStep, pickStep, fastenerStep} = K, part0 = part.replace(/_l$/,''), rear = part0==='rearwindow', lv0 = (hooks && hooks.lvl) | 0, lvl = rear ? (lv0===4 ? 4 : 3) : (lv0===3 ? 1 : lv0);
     const trace = (kind, o)=>traceStep(Object.assign({tools:T[kind], ok:kind==='cut' ? ['filo','coltello'] : kind==='trim' ? ['rifilatore'] : kind==='primer' ? ['primer'] : kind==='bead' ? ['pistola'] : ['leva'], why:W[kind]}, o));
-    const fast = (o)=>fastenerStep(Object.assign({color:'#ffd60a'}, o));
+    const fast = (o)=>fastenerStep(Object.assign({color:'#ffd60a', glass:true}, o));
 
     let PRE = orderStep({name:'Prepara il lavoro', tip:'Prima del vetro si prepara il lavoro: <b>procedura</b>, <b>protezioni</b> e <b>materiali</b>. Con i vetri servono guanti antitaglio e occhiali.', title:'Cosa fai prima di smontare il vetro?', note:'Tocca le azioni nell\'ordine giusto.',
       items:[['Leggi la procedura e controlla il vetro nuovo','Il vetro nuovo deve essere identico a quello originale e senza difetti.'],['Controlla scadenza e data di apertura di primer e adesivo','Prodotti scaduti o aperti da troppo tempo non incollano bene.'],['Indossa guanti antitaglio e occhiali','Il vetro rotto e il filo di taglio possono ferire mani e occhi.'],['Proteggi cruscotto, sedili e vernice con teli','Il poliuretano e il filo rovinano il cruscotto e la vernice.']]});
@@ -150,7 +169,7 @@
       [['panno','🧽','Panno in microfibra e detergente','Pulito, senza aloni'],['carta','🧱','Carta abrasiva','Graffia il vetro'],['lama','🔪','Lametta sul vetro','Può graffiare le piste dello sbrinatore']],
       {carta:'La carta abrasiva graffia il vetro.', lama:'La lametta graffia il vetro e le piste dello sbrinatore.'},'Vetri puliti','Vetri puliti e lavoro documentato.');
 
-    const steps = [PRE];
+    const steps = [];
     if(lvl===0)      steps.push(...ACC, CUT, REMOVE, FLANGE, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
     else if(lvl===1) steps.push(...ACC, SENS, CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
     else if(lvl===2) steps.push(...ACC, SENS, CAM, CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, ADAS, TIDY);
@@ -158,7 +177,8 @@
     else             steps.push(...ACC, SENS, CAM, CUT, REMOVE, FLANGE, RUST, PRIM, WAIT, SCEN, BEAD, PLACE, ASSEMBLE, ADAS, TIDY);
 
     for(let k=steps.length-1;k>=0;k--) if(!steps[k]) steps.splice(k,1);
-    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? (lvl===4 ? 'Casi misti' : 'Lunotto con sbrinatore') : lvInfo.n), workLabel:'🪟 Lavora', part, zoom:1, clip:CLIP[part0]||null, also:[], steps, paint:{...cx.paint},
+    steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ try{ if(S.w && S.w.tint && !S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .5); } }catch(_){} return e0.apply(this, arguments); }; });
+    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? (lvl===4 ? 'Casi misti' : 'Lunotto con sbrinatore') : lvInfo.n), workLabel:'🪟 Lavora', part, zoom:1.15, clip:CLIP[part0]||null, also:[], steps, paint:{...cx.paint},
       onFinish:(stars)=>{ hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
   };
 })();
