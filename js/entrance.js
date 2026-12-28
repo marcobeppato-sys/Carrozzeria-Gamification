@@ -11,6 +11,24 @@
 
   /* Bugatti Veyron 3D: si accartoccia a colpi, il dito la rimette a posto, poi di nuovo */
   let hero = null;
+  /* l'auto è alta quanto il blocco del menu: dal titolo "Chi guida" al fondo del rettangolo di "Verifica" */
+  let fitS = 1.36, fitO = '72% 49%';
+  const fitHero = ()=>{
+    const v = document.querySelector('.it-car .v3d'), hb = document.querySelector('.hb-box'), h2 = document.querySelector('.it-start .it-h2'), ms = document.querySelectorAll('.it-start .it-m');
+    if(!v || !hb || !h2 || !ms.length) return;
+    const bx = hb.getBoundingClientRect(), t = h2.getBoundingClientRect().top, b = ms[ms.length-1].getBoundingClientRect().bottom, menuR = Math.max.apply(null, [].map.call(document.querySelectorAll('.it-start .it-in,.it-start .it-m'), n=>n.getBoundingClientRect().right));
+    if(!bx.height || b<=t) return;
+    let hm = b - t, s = hm/0.44/bx.height;
+    const maxW = (innerWidth - menuR*0.55);   // l'auto può passare un po' davanti al menu, non uscire dallo schermo
+    s = Math.min(s, maxW/ (2.25*0.44*bx.height) );
+    s = Math.max(.9, s); if(Math.abs(1-s)<.03) s = 1.03;
+    const cx = Math.min(innerWidth - hm*1.15, (menuR + innerWidth)/2 + hm*0.1), cy = (t+b)/2;
+    const fx = (cx - bx.left)/bx.width, fy = (cy - bx.top)/bx.height;
+    const ox = Math.max(-2, Math.min(3, (fx - .5*s)/(1-s))), oy = Math.max(-2, Math.min(3, (fy - .5*s)/(1-s)));
+    fitS = s; fitO = (ox*100).toFixed(1)+'% '+(oy*100).toFixed(1)+'%';
+    v.style.setProperty('transform', 'scale('+s.toFixed(3)+')', 'important'); v.style.setProperty('transform-origin', fitO, 'important');
+  };
+  window.addEventListener('resize', ()=>setTimeout(fitHero, 60));
   const clearHero = ()=>{ if(hero){ hero.alive = false; hero.timers.forEach(clearTimeout); clearInterval(hero.spin); try{ hero.car.unmount(); }catch(_){} hero = null; } };
   const mountHero = box=>{
     clearHero();
@@ -69,9 +87,9 @@
       '</div>';
     view.appendChild(box); mountHero(box);
     const num = box.querySelector('.it-mph b'), t0 = performance.now(); let raf = 0;
-    const tick = ()=>{ const k = Math.min(1, (performance.now()-t0)/3000); num.textContent = Math.round(88*k); if(k<1 && box.isConnected) raf = requestAnimationFrame(tick); };
+    const tick = ()=>{ const k = Math.min(1, (performance.now()-t0)/5000); num.textContent = Math.round(88*k); if(k<1 && box.isConnected) raf = requestAnimationFrame(tick); };
     tick();
-    setTimeout(()=>{ if(!box.isConnected) return; cancelAnimationFrame(raf); LAB.showStart(box); }, 3000);
+    setTimeout(()=>{ if(!box.isConnected) return; cancelAnimationFrame(raf); LAB.showStart(box); }, 5000);
     LAB.emit('nav'); LAB.scrollTop();
   };
 
@@ -97,6 +115,7 @@
       clearHero();
       LAB.showMap();
     });
+    [60,400,1200].forEach(ms=>setTimeout(fitHero, ms));
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });
     setTimeout(()=>{ if(!LAB.student) try{ inp.focus(); }catch(_){} }, 80);
   };
