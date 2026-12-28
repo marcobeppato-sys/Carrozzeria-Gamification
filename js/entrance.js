@@ -15,7 +15,8 @@
   let fitS = 1.36, fitO = '72% 49%';
   const fitHero = ()=>{
     const v = document.querySelector('.it-car .v3d'), hb = document.querySelector('.hb-box'), h2 = document.querySelector('.it-start .it-h2'), ms = document.querySelectorAll('.it-start .it-m');
-    if(!v || !hb || !h2 || !ms.length) return;
+    if(!v) return; ['width','height','left','top','inset','transform'].forEach(k=>v.style.removeProperty(k)); return;   // stessa posizione e misura della prima copertina
+    if(!hb || !h2 || !ms.length) return;
     const bx = hb.getBoundingClientRect(), t = h2.getBoundingClientRect().top, b = ms[ms.length-1].getBoundingClientRect().bottom, menuR = Math.max.apply(null, [].map.call(document.querySelectorAll('.it-start .it-in,.it-start .it-m'), n=>n.getBoundingClientRect().right));
     if(!bx.height || b<=t) return;
     let hm = b - t, s = hm/0.30/bx.height;
