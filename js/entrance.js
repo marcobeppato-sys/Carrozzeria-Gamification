@@ -5,10 +5,20 @@
   const LAB = window.LAB, esc = s=>String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   LAB.isInside = ()=>{ try{ return sessionStorage.getItem('lab.entered')==='1'; }catch(e){ return false; } };
 
-  const SCENE = '<div class="it-sky"></div><div class="it-sun"></div><div class="it-city"></div><div class="it-grid"></div><div class="it-speed"></div>'+
+  const SCENE = '<div class="it-sky"></div><div class="it-spot"></div><div class="it-grid"></div><div class="it-car"></div>'+
     '<div class="it-rotate"><div><span>📱↻</span><b>Ruota il telefono in orizzontale</b><small>Il gioco si vive in orizzontale.</small></div></div>';
   const goLandscape = ()=>{ try{ const de = document.documentElement; const p = de.requestFullscreen ? de.requestFullscreen() : null; const lock = ()=>{ try{ screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(()=>{}); }catch(_){} }; if(p && p.then) p.then(lock).catch(lock); else lock(); }catch(_){} };
 
+  /* auto 3D che gira lentamente sul fondo, in argento metallizzato */
+  let spinT = 0;
+  const mountHero = box=>{
+    clearInterval(spinT);
+    const st = box.querySelector('.it-car'); if(!st || !LAB.viewer3d || !LAB.viewer3d.mount) return;
+    try{
+      const c = LAB.viewer3d.mount(st, {view:'hero', transparent:true, paint:{color:'#c9ced6', finish:'metallizzato'}, onFail:()=>{}});
+      spinT = setInterval(()=>{ if(!box.isConnected){ clearInterval(spinT); return; } try{ c.spinCar(.7); }catch(_){} }, 40);
+    }catch(_){}
+  };
   LAB.showEntrance = function(){
     LAB.state.view = 'door';
     document.body.classList.add('gamemode');
@@ -23,7 +33,7 @@
         '<p class="it-txt">La carrozzeria diventa un gioco: lavori su auto 3D vere, impari tecniche, attrezzi e sicurezza e ti guadagni le stelle. Ogni errore si paga.</p>'+
         '<div class="it-load"><span class="it-mph"><b>0</b> mph</span><div class="it-bar"><i></i></div><small>CARICAMENTO IN OFFICINA…</small></div>'+
       '</div>';
-    view.appendChild(box);
+    view.appendChild(box); mountHero(box);
     const num = box.querySelector('.it-mph b'), t0 = performance.now(); let raf = 0;
     const tick = ()=>{ const k = Math.min(1, (performance.now()-t0)/3000); num.textContent = Math.round(88*k); if(k<1 && box.isConnected) raf = requestAnimationFrame(tick); };
     tick();
@@ -34,7 +44,7 @@
   /* schermata 2: nome e modalità */
   LAB.showStart = function(box){
     const locked = /[?&]modo=verifica\b/.test(location.search);
-    if(!box || !box.isConnected){ const view = LAB.$('#view'); view.innerHTML = ''; box = LAB.el('section','intro'); box.innerHTML = SCENE; view.appendChild(box); document.body.classList.add('gamemode'); }
+    if(!box || !box.isConnected){ const view = LAB.$('#view'); view.innerHTML = ''; box = LAB.el('section','intro'); box.innerHTML = SCENE; view.appendChild(box); document.body.classList.add('gamemode'); mountHero(box); }
     box.querySelectorAll('.it-wrap').forEach(e=>e.remove());
     const w = LAB.el('div','it-wrap it-start');
     w.innerHTML = '<h2 class="it-h2">CHI GUIDA OGGI?</h2>'+
@@ -51,6 +61,7 @@
       goLandscape();
       LAB.setMode(b.dataset.m);
       try{ sessionStorage.setItem('lab.entered','1'); }catch(e){}
+      clearInterval(spinT);
       LAB.showMap();
     });
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });

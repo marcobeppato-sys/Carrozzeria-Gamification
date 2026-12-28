@@ -157,6 +157,7 @@
       flash(z){ if(api) api.flash(z); },
       show(v){ state.show = v; if(api) api.show(); },
       home(){ if(api) api.home(); },
+      spinCar(d){ if(api && api.spinCar) api.spinCar(d); },
       focus(id){ if(api) api.focus(id); }, hiInfo(){ return api && api.hiInfo ? api.hiInfo() : null; }, wzDebug(){ return api && api.wzDebug ? api.wzDebug() : null; }, zoneStats(id){ return api && api.zoneStats ? api.zoneStats(id) : null; },
       hasPart(id){ return api ? api.hasPart(id) : true; }, partStat(id){ return api && api.partStat ? api.partStat(id) : null; },
       decals(list){ state.decals = list||[]; if(api) api.decals(state.decals); },
@@ -1075,6 +1076,7 @@
       dent(){ applyDent(); applyStucco(); }, paint(){ applyPaint(); draw(); }, wrap:applyWrap, decals:setDecals, snapshot, work,
       stucco:applyStucco, coat:applyCoat, cover, clearCovers, show, home,
       focus,
+      spinCar(deg){ const off = camera.position.clone().sub(controls.target).applyAxisAngle(V(0,1,0), deg*Math.PI/180); camera.position.copy(controls.target).add(off); controls.update(); draw(); },
       hasPart(id){ try{ if((veh.skip||[]).includes(id)) return false; const t = triangles()[id]; if(!t) return false; const n = t.reduce((a,e)=>a+(e[0].userData.kind==='body' ? e[1].length/3 : 0), 0), any = t.some(e=>e[1].length); if(/^fender(_l)?$/.test(id)) return n>=(veh.id==='black-car' ? 30 : 400) && ['toyota-innova','honda-civic','audi-a3-sedan','black-car'].includes(veh.id);   // gli altri modelli hanno il parafango fuso con il resto della scocca
           if(/^rear(_l)?$/.test(id)) return n>=(veh.id==='black-car' ? 30 : 400) && ['toyota-innova','black-car'].includes(veh.id);
           return any; }catch(_){ return true; } },
