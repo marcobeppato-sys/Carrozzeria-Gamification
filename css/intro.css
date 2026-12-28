@@ -99,3 +99,4 @@
 .hb-box .v3d{transform:scale(1.16)!important; transform-origin:62% 52%!important}
 /* auto molto grande */
 .hb-box .v3d{transform:scale(1.36)!important; transform-origin:72% 49%!important}
+.hb-box .v3d,.hb-box .v3d-stage,.hb-box .v3d *{pointer-events:none!important}

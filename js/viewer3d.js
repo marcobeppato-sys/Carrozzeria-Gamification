@@ -575,7 +575,7 @@
     let aspect = 4/3;
     function home(){
       const v = VIEWS[opts.view||'porta'], t = Math.tan(camera.fov*Math.PI/360);
-      const d = Math.max(v.h/(2*t), v.w/(2*t*aspect));
+      const d = Math.max(v.h/(2*t), v.w/(2*t*aspect)) * (hero ? 1.12 : 1.06);   // margine: ruotando, il muso o la coda si avvicinano alla camera e non devono uscire dal riquadro
       controls.target.copy(v.t); camera.position.copy(v.t).addScaledVector(v.d.clone().normalize(), d);
       controls.update();
       draw();
