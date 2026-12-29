@@ -217,8 +217,8 @@
       setTimeout(()=>{ if(alive) W.view(cf.dir, cf.dir ? cf.dist : 1.2, cf.tgt, 600); }, 230);
       const passive = []; ALL.forEach(g2=>{ if(g2===gp) return; try{ resolve(W, g2).forEach(p2=>passive.push(W.bolt({point:p2.point, axis:p2.axis, kind:g2.kind, size:SZ*.85, ring:false}))); }catch(_){} });   // anche le altre viti e parti da togliere restano in vista
       pos.forEach(p=>{ const F = W.bolt({point:p.point, axis:p.axis, kind:gp.kind, size:SZ, ring:!VER}); items.push({F, p, acc:0, last:null, t:0, done:false, bagged:gp.kind==='conn', chip:null}); });
-      const verb = gp.kind==='conn' ? 'Tocca ogni connettore per scollegarlo' : gp.kind==='clip' ? 'Tocca ogni clip per sganciarla, poi mettila nel sacchetto' : 'Gira il dito in senso antiorario ↺ sulla vite, poi mettila nel sacchetto';
-      S.html('<h3>Cosa usi?</h3><div class="det-tools">'+tools.ids.map(id=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+TL[id][0]+'</b><span>'+esc(TL[id][1])+'<small>'+esc(TL[id][2])+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(verb)+'. Se non vedi i punti, gira l\'auto con il dito fuori dal pezzo.</p><p class="gm-count"></p><p class="gm-fb"></p>');
+      const verb = gp.kind==='conn' ? 'Tocca ogni connettore per scollegarlo' : gp.kind==='clip' ? 'Tocca ogni clip per sganciarla, poi <b>trascinala nel sacchetto</b> con il suo nome' : 'Gira il dito in senso antiorario ↺ sulla vite, poi <b>trascina la vite nel sacchetto</b> con il suo nome';
+      S.html('<h3>Cosa usi?</h3><div class="det-tools">'+tools.ids.map(id=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+TL[id][0]+'</b><span>'+esc(TL[id][1])+'<small>'+esc(TL[id][2])+'</small></span></button>').join('')+'</div><p class="gm-note">'+verb+'. Se non vedi i punti, gira l\'auto con il dito fuori dal pezzo.</p><p class="gm-count"></p><p class="gm-fb"></p>');
       const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
       S.panel.insertAdjacentHTML('beforeend','<div class="sm-leg"><b>Da togliere per smontare il pezzo</b>'+ALL.map(g=>'<span class="'+(g===gp?'cur':'')+'">'+(g===gp?'▶ ':'• ')+esc(g.name)+'</span>').join('')+'</div>');
       const chipTool = el('div','sm-tool','🧰 <span>Scegli l\'attrezzo</span>'); U.ui.appendChild(chipTool); chipTool.onclick = ()=>S.panelOpen && S.panelOpen();
@@ -260,7 +260,7 @@
         c.addEventListener('pointerup', drop); c.addEventListener('pointercancel', drop);
         chips.push(c);
       };
-      const complete = it=>{ it.done = true; it.F.ring('#34c759', false); it.F.lift(SZ*3.2); const q0 = it; setTimeout(()=>{ if(gp.kind==='conn'){ it.F.lift(SZ*3.5); it.F.ring('#34c759', true); } else { it.F.remove(); chipFor(q0); } refresh(); }, gp.kind==='conn' ? 200 : 240); refresh(); };
+      const complete = it=>{ it.done = true; it.F.ring('#34c759', false); it.F.lift(SZ*3.2); const q0 = it; setTimeout(()=>{ if(gp.kind==='conn'){ it.F.lift(SZ*3.5); it.F.ring('#34c759', true); } else { it.F.remove(); chipFor(q0); say('Ora trascina la vite nel sacchetto con il suo nome ⬇'); } refresh(); }, gp.kind==='conn' ? 200 : 240); refresh(); };
       /* selezione col dito: la vite più vicina sullo schermo */
       const pxR = it=>{ const q = W.project(it.p.point), perp = Math.abs(it.p.axis[1])>.9 ? [1,0,0] : V.norm(V.cross(it.p.axis,[0,1,0])), q2 = W.project(V.add(it.p.point, perp, SZ*2.3)); return Math.hypot(q.x-q2.x, q.y-q2.y); };
       W.extra = e=>{ let best = null, bd = 1e9; const now = performance.now();

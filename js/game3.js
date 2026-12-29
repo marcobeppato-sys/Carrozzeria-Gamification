@@ -59,19 +59,21 @@
       const clearCol = ()=>{ const v = hex2(mixCol||target); return rgb2(v.map(x=>x+(255-x)*.74)); };
       const col = o.clear ? clearCol() : (o.col||mixCol||target);
       w._coat = (w._coat||0)+1; const lift = .0035+Math.min(8, w._coat)*.0007;   // ogni mano sta un filo sopra la precedente: il colore copre il fondo, il lucido copre il colore
-      const stepD = Math.max(step, Math.sqrt(4*ext.u*ext.v/11500)), layer = w.dots(12500, col, o.clear ? Math.max(.074, stepD*2.9) : Math.max(.062, stepD*2.4)), warn = w.dots(900, '#ff3b30', .035);
+      const stepD = Math.max(step, Math.sqrt(4*ext.u*ext.v/11500)), layer = w.dots(12500, col, o.clear ? Math.max(.074, stepD*2.9) : Math.max(.062, stepD*2.4)), warn = w.dots(900, '#ffffff', .016), miss = w.dots(12500, '#ffd60a', .05);
       const P0 = patch(ext), reg = o.reg;   // reg: 'patch' (solo la zona), 'blend' (zona + sfumatura), assente = tutto il pannello
       if(reg){ const ring = w.dots(220, '#ffd60a', .03); for(let k=0;k<200;k++){ const t = k/200*Math.PI*2, sp = w.surface(P0.u+Math.cos(t)*P0.r, P0.v+Math.sin(t)*P0.r); if(sp) ring.add(sp.point, sp.normal, .95, '#ffd60a'); } }
       for(let a=-ext.u; a<=ext.u; a+=stepD) for(let b=-ext.v; b<=ext.v; b+=stepD){
         let f = 1; if(reg){ const d = Math.hypot(a-P0.u, b-P0.v); if(d>(reg==='blend' ? P0.r*1.6 : P0.r)) continue; if(reg==='blend' && d>P0.r) f = 1-(d-P0.r)/(P0.r*.6)*.75; }
         const sp = w.surface(a+rnd(-.008,.008), b+rnd(-.008,.008)); if(!sp) continue; const j = layer.add(sp.point, sp.normal, 0, (o.col||o.clear) ? col : shade(col), lift); if(j>=0) items.push({i:j, p:sp.point, n:sp.normal, coat:0, run:false, f}); }
-      const total = items.length||1; let covered = 0, runs = 0, last = null, fin = false;
+      const total = items.length||1; let covered = 0, runs = 0, last = null, fin = false, missT = 0, missOn = false; const dripPts = []; items.forEach(g=>{ g.mi = miss.add(g.p, g.n, 0, '#ffd60a', lift+.002); });
+      const showMiss = ()=>{ const now = performance.now(); if(now-missT<250) return; missT = now; let n = 0; items.forEach(g=>{ const m = g.coat<.9 && (g.f||1)>.5; if(m) n++; if(g.mi>=0) miss.setAlpha(g.mi, m ? .9 : 0); }); missOn = true; if(cnt) cnt.textContent = '🟡 Mancano '+n+' zone'; };
       const R = {stretto:.04, medio:.062, largo:.085}[gun.fan];
       const spf = gun.spd<=15 ? 1.6 : gun.spd>=50 ? .55 : 1;
       const gain = (o.gain||.34) * (gun.dis>=30?.5:1) * spf;
       /* indicatore di velocità (barra verticale sul bordo sinistro) + mini tutorial */
-      document.querySelectorAll('.sp-meter,.sp-tut').forEach(x=>x.remove());
+      document.querySelectorAll('.sp-meter,.sp-tut,.sp-cnt').forEach(x=>x.remove());
       const stg = document.querySelector('.gm-stage'), mt = document.createElement('div'); mt.className = 'sp-meter';
+      document.querySelectorAll('.sp-cnt').forEach(x=>x.remove()); const cbox = document.createElement('div'); cbox.className = 'sp-cnt'; cbox.innerHTML = '<span class="c2">💧 Colature: 0</span><span class="c1"></span>'; stg.appendChild(cbox); const cnt2 = cbox.querySelector('.c2'), cnt = cbox.querySelector('.c1');
       mt.innerHTML = '<button type="button" class="sp-q" aria-label="Come si fa">?</button><div class="sp-v"><i class="sp-z3">💨</i><i class="sp-z2">✅</i><i class="sp-z1">🐢</i><u></u></div><div class="sp-m">VELOCITÀ</div>';
       if(stg) stg.appendChild(mt); const needle = mt.querySelector('u'), msg = mt.querySelector('.sp-m');
       const V0 = 2*ext.u/2.2; let lastT = 0, vs = 0, ratio = 1, st = 'ok', stT = 0, sx = .5;
@@ -106,10 +108,10 @@
           const wgt = d<=Rs ? 1 : (R-d)/(R-Rs), before = g.coat; g.coat += dist/(2*R)/rr*wgt*Math.min(1.2, gunF);
           if(before<.9 && g.coat>=.9) covered++;
           layer.setAlpha(g.i, Math.min(o.cap, (g.coat/.9)*o.cap)*(g.f||1));
-          if(g.coat>2.3 && !g.run){ g.run = true; runs++; warn.add(g.p, g.n, .95, '#ff3b30'); } }
-        const p = covered/total; S.progress(p);
-        if(p>=(G2.easy?.1:.93) && !fin){ fin = true; S.setMove(null); mt.remove(); quality.runs += runs;
-          setTimeout(()=>{ if(runs>total*.05){ S.mistake('Troppe colature in questa mano.'); } S.next(); }, 400); }
+          if(g.coat>2.3 && !g.run){ g.run = true; if(!dripPts.some(q=>q.distanceTo(g.p)<R*1.6)){ dripPts.push(g.p); runs++; warn.add(g.p, g.n, .7, '#ffffff'); if(cnt2) cnt2.textContent = '💧 Colature: '+runs; } } }
+        const p = covered/total; S.progress(p); if(p>=.6) showMiss();
+        if(p>=(G2.easy?.1:.93) && !fin){ fin = true; S.setMove(null); mt.remove(); cbox.remove(); try{ miss.remove(); }catch(_){} quality.runs += runs;
+          setTimeout(()=>{ if(runs>6){ S.mistake('Troppe colature in questa mano.'); } S.next(); }, 400); }
       }; S.setMove(mv); if(/[?&](facile|wtest)\b/.test(location.search)) window.__coat = {mv, items, w, V0, R, ext, get covered(){ return covered; }, total, get runs(){ return runs; }};
       }});
     const steps = [
