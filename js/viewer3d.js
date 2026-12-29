@@ -242,8 +242,13 @@
     /* i riquadri di ingombro del modello non sono affidabili: senza ricalcolarli il clic sulle parti (es. la portiera) non trova mai nulla */
     new Set(meshes.map(m=>m.geometry)).forEach(g=>{ g.computeBoundingBox(); g.computeBoundingSphere(); });
 
+    { const bodyNames = new Set(meshes.filter(o=>o.userData.kind==='body').map(o=>o.material.name)); meshes.forEach(o=>{ if(o.userData.kind==='other' && bodyNames.has(o.material.name)) o.userData.kind = 'body'; }); }   // stessa vernice della carrozzeria (es. archi dei parafanghi della BMW, verdi): segue il colore scelto
     const paintMats = meshes.filter(o=>o.userData.kind==='body').map(o=>o.material);   // nessuna carrozzeria riconosciuta: non si colora nulla
+    meshes.forEach(o=>{ if(o.userData.kind!=='body' || !o.material.vertexColors) return; const ca = o.geometry.attributes.color; if(!ca) return;   // colori di vertice colorati (es. parafanghi verdi della BMW): coprirebbero il colore scelto
+      let sat = 0; const n = ca.count, st = Math.max(1, Math.floor(n/400)); for(let i=0;i<n;i+=st){ const r = ca.getX(i), g = ca.getY(i), b2 = ca.getZ(i); sat = Math.max(sat, Math.max(r,g,b2)-Math.min(r,g,b2)); }
+      if(sat>.2){ o.material.vertexColors = false; o.material.needsUpdate = true; } });
     box.dataset.paintable = paintMats.length ? 'si' : 'no';
+    if(/[?&]facile\b/.test(location.search)) window.__meshes = meshes;
     try{ box.dataset.pm = JSON.stringify(veh.paintMaterials)+veh.id; box.dataset.mats = JSON.stringify(meshes.map(o=>[o.material.name, o.name, o.userData.kind, o.material.color&&o.material.color.getHexString(), !!o.material.map]).filter((x,i,a)=>a.findIndex(y=>y[0]===x[0])===i)); }catch(e){}
     const FINISH = {
       lucido:{metalness:.05, roughness:.18, clearcoat:.9, clearcoatRoughness:.06, envMapIntensity:.45, specularIntensity:.12},
@@ -1040,8 +1045,8 @@
         }
       };
 
-      let vtx = null, bnd = null; const ghosted = [];
-      cleanups.push(()=>{ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); });
+      let vtx = null, bnd = null; const ghosted = [], ghostLines = [];
+      cleanups.push(()=>{ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); ghostLines.splice(0).forEach(([m,l])=>m.remove(l)); });
       const mkFastener = sp=>{
         const s = sp.size||.02, kind = sp.kind||'bolt', ax = sp.axis.clone().normalize();
         const M = (c, me, ro)=>own(new THREE.MeshStandardMaterial({color:c, metalness:me==null?.7:me, roughness:ro==null?.35:ro, emissive:0x2a2a2a}));
@@ -1173,9 +1178,9 @@
         ghost(on){   // le parti vicine diventano trasparenti: si vedono viti e attacchi sui bordi del pezzo; il pezzo si taglia netto
           if(o.context) clipMats.forEach(mt=>{ mt.clippingPlanes = on ? clipPl : null; mt.needsUpdate = true; });
           if(on && !ghosted.length){
-            for(const id in parts){ if(keep.has(id) || !parts[id].visible) continue; parts[id].children.forEach(m=>{ if(!m.isMesh) return; const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; } mt.customProgramCacheKey = ()=>'ghost1';
+            for(const id in parts){ if(keep.has(id) || !parts[id].visible) continue; parts[id].children.forEach(m=>{ if(!m.isMesh) return; try{ if(/^(door|rdoor|fender|rear|hood|roof|bumperF|bumperR)(_l)?$/.test(id) && !m.userData._edges && m.geometry.attributes.position.count<90000){ m.userData._edges = new THREE.LineSegments(new THREE.EdgesGeometry(m.geometry, 55), new THREE.LineBasicMaterial({color:0x8fd3ff, transparent:true, opacity:.75, depthWrite:false})); m.userData._edges.renderOrder = 3; m.userData._edges.raycast = ()=>{}; } if(m.userData._edges){ m.add(m.userData._edges); ghostLines.push([m, m.userData._edges]); } }catch(_){} const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; } mt.customProgramCacheKey = ()=>'ghost1';
               mt.transparent = true; mt.opacity = .13; mt.depthWrite = false; if('transmission' in mt) mt.transmission = 0; ghosted.push([m, m.material]); m.material = mt; }); }
-          } else if(!on){ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); }
+          } else if(!on){ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); ghostLines.splice(0).forEach(([m,l])=>m.remove(l)); }
           draw(); },
         view(dirv, dist, tgt, ms){   // porta la camera a guardare il punto tgt da una direzione
           const to = (tgt ? vv(tgt) : controls.target).clone(), d = vv(dirv).clone().normalize(), from = camera.position.clone(), t0 = controls.target.clone(), end = to.clone().addScaledVector(d, dist), st = performance.now(), T = ms==null ? 500 : ms;

@@ -59,10 +59,10 @@
       const clearCol = ()=>{ const v = hex2(mixCol||target); return rgb2(v.map(x=>x+(255-x)*.74)); };
       const col = o.clear ? clearCol() : (o.col||mixCol||target);
       w._coat = (w._coat||0)+1; const lift = .0035+Math.min(8, w._coat)*.0007;   // ogni mano sta un filo sopra la precedente: il colore copre il fondo, il lucido copre il colore
-      const layer = w.dots(5200, col, o.clear ? .074 : .062), warn = w.dots(900, '#ff3b30', .035);
+      const stepD = Math.max(step, Math.sqrt(4*ext.u*ext.v/11500)), layer = w.dots(12500, col, o.clear ? Math.max(.074, stepD*2.9) : Math.max(.062, stepD*2.4)), warn = w.dots(900, '#ff3b30', .035);
       const P0 = patch(ext), reg = o.reg;   // reg: 'patch' (solo la zona), 'blend' (zona + sfumatura), assente = tutto il pannello
       if(reg){ const ring = w.dots(220, '#ffd60a', .03); for(let k=0;k<200;k++){ const t = k/200*Math.PI*2, sp = w.surface(P0.u+Math.cos(t)*P0.r, P0.v+Math.sin(t)*P0.r); if(sp) ring.add(sp.point, sp.normal, .95, '#ffd60a'); } }
-      for(let a=-ext.u; a<=ext.u; a+=step) for(let b=-ext.v; b<=ext.v; b+=step){
+      for(let a=-ext.u; a<=ext.u; a+=stepD) for(let b=-ext.v; b<=ext.v; b+=stepD){
         let f = 1; if(reg){ const d = Math.hypot(a-P0.u, b-P0.v); if(d>(reg==='blend' ? P0.r*1.6 : P0.r)) continue; if(reg==='blend' && d>P0.r) f = 1-(d-P0.r)/(P0.r*.6)*.75; }
         const sp = w.surface(a+rnd(-.008,.008), b+rnd(-.008,.008)); if(!sp) continue; const j = layer.add(sp.point, sp.normal, 0, (o.col||o.clear) ? col : shade(col), lift); if(j>=0) items.push({i:j, p:sp.point, n:sp.normal, coat:0, run:false, f}); }
       const total = items.length||1; let covered = 0, runs = 0, last = null, fin = false;
@@ -92,20 +92,26 @@
         stg.appendChild(t); t.querySelector('.gm-go').onclick = ()=>t.remove(); };
       mt.querySelector('.sp-q').onclick = e=>{ e.stopPropagation(); tutorial(); };
       if(!LAB._spTut){ LAB._spTut = 1; tutorial(); }
-      S.setMove(h=>{
+      let stroke = 0;
+      const mv = h=>{
         if(last && last.distanceTo(h.point)<.007) return;
-        const now = performance.now(), dt = now-lastT, dist = last ? last.distanceTo(h.point) : 0; let f = 1;
-        if(last && dt>0 && dt<350){ const v = dist/dt*1000; vs = vs ? vs*.85+v*.15 : v; ratio = vs/V0; f = Math.max(.55, Math.min(1.8, Math.pow(1/Math.max(ratio,.01), .6))); showSpeed(ratio); } else { vs = 0; }
+        const now = performance.now(), dt = now-lastT; let dist = 0;
+        if(last && dt>0 && dt<350){ dist = last.distanceTo(h.point); const v = dist/dt*1000; vs = vs ? vs*.85+v*.15 : v; ratio = vs/V0; showSpeed(ratio); } else { vs = 0; stroke++; }
         lastT = now; last = h.point;
+        /* una passata alla velocità giusta copre tutta la fascia in modo uniforme; troppo veloce lascia buchi, troppo piano fa colare. Il colore, una volta steso, resta sempre */
+        const okZone = ratio>=.5 && ratio<=1.9, rr = okZone ? 1 : Math.max(.12, ratio), gunF = (gun.dis>=30?.5:1)*spf*(o.gain ? o.gain/.34 : 1), Rs = R*.9;
         for(const g of items){ const d = g.p.distanceTo(h.point); if(d>R) continue;
-          const k = (1-d/R)*gain*f, before = g.coat; g.coat += k;
+          if(g.sk!==stroke){ g.sk = stroke; g.sh = Math.random(); }
+          if(ratio>1.9 && g.sh<.5) continue;
+          const wgt = d<=Rs ? 1 : (R-d)/(R-Rs), before = g.coat; g.coat += dist/(2*R)/rr*wgt*Math.min(1.2, gunF);
           if(before<.9 && g.coat>=.9) covered++;
-          layer.setAlpha(g.i, Math.min(o.cap, g.coat*o.cap)*(g.f||1));
+          layer.setAlpha(g.i, Math.min(o.cap, (g.coat/.9)*o.cap)*(g.f||1));
           if(g.coat>2.3 && !g.run){ g.run = true; runs++; warn.add(g.p, g.n, .95, '#ff3b30'); } }
         const p = covered/total; S.progress(p);
-        if(p>=(G2.easy?.1:.95) && !fin){ fin = true; S.setMove(null); mt.remove(); quality.runs += runs;
+        if(p>=(G2.easy?.1:.93) && !fin){ fin = true; S.setMove(null); mt.remove(); quality.runs += runs;
           setTimeout(()=>{ if(runs>total*.05){ S.mistake('Troppe colature in questa mano.'); } S.next(); }, 400); }
-      }); }});
+      }; S.setMove(mv); if(/[?&](facile|wtest)\b/.test(location.search)) window.__coat = {mv, items, w, V0, R, ext, get covered(){ return covered; }, total, get runs(){ return runs; }};
+      }});
     const steps = [
       {name:'Sgrassa', layout:'wide', tip:'Prima di verniciare il pezzo va pulito: grasso e silicone fanno <b>occhi di pesce</b>.', enter(S){
         S.choice({q:'Come prepari il pezzo prima della vernice?', o:[['Sgrassante e panno pulito, poi panno antipolvere',1,'Giusto: il pezzo è pulito e senza polvere.'],['Soffio con aria compressa',0,'No: sposta la polvere ma grasso e silicone restano.'],['Passo la mano per sentire se è liscio',0,'No: le dita lasciano sebo sul pezzo.'],['Acqua e sapone e poi vernice subito',0,'No: l\'acqua non toglie il silicone e il pezzo non è asciutto.']]},
@@ -115,6 +121,59 @@
           ? [['Sfumo la base verso l\'esterno con passate sempre più leggere, poi trasparente su tutto il pannello',1,'Giusto: la base sfumata non lascia un bordo netto e il trasparente uniforma la lucentezza.'],['Fermo la base con un bordo netto attorno alla zona',0,'No: il bordo netto resta visibile, soprattutto con la luce radente.'],['Spruzzo più vernice al centro finché copre bene',0,'No: troppa vernice crea colature e un rilievo visibile.'],['Do il trasparente solo sulla zona ritoccata',0,'No: si vedrebbe il cambio di lucentezza; il trasparente va su tutto il pannello.']]
           : [['Vernicio con la base solo la zona danneggiata, poi trasparente su tutto il pannello',1,'Giusto: la base copre il danno, il trasparente unifica l\'aspetto del pannello.'],['Rivernicio con la base tutta l\'auto',0,'No: è uno spreco di tempo e materiale e il colore non combacerebbe.'],['Vernicio la zona con trasparente senza la base',0,'No: senza la base il colore non c\'è e il danno resta visibile.'],['Vernicio solo la zona e lascio il resto senza trasparente',0,'No: la zona risulterebbe opaca rispetto al pannello.']]},
           ()=>S.next()); }}]),
+      ...(MODE==='full' ? [] : [{name:'Proteggi le parti vicine', layout:'full', tip:'Il ritocco si fa con il pezzo <b>montato</b>: le parti vicine si <b>coprono con il telo</b> e si fissano con nastro di carta, così la nebbia di vernice non le sporca.', enter(S){
+        const EASYM = G2.easy && !window.__hard, side = /_l$/.test(part) ? '_l' : '';
+        const NB = {door:['fender'+side,'rdoor'+side,'rear'+side,'roof'], rdoor:['door'+side,'rear'+side,'roof'], fender:['door'+side,'hood','bumperF'], rear:['rdoor'+side,'door'+side,'bumperR','roof'], hood:['fender','fender_l','roof'], roof:['hood','door','door_l','rdoor','rdoor_l'], bumperF:['fender','fender_l','hood'], bumperR:['rear','rear_l']}[part0] || [];
+        const NAME = {fender:'Parafango', door:'Portiera', rdoor:'Portiera posteriore', rear:'Fiancata posteriore', roof:'Tetto', hood:'Cofano', bumperF:'Paraurti anteriore', bumperR:'Paraurti posteriore'};
+        const oo = {part, context:true, zoom:part0==='hood'||part0==='roof'||part0==='bumperF'||part0==='bumperR' ? 1.35 : 1.5, clip:CLIP[part0]||null, also: part0==='door' ? ['handle'+side] : part0==='rdoor' ? ['rhandle'+side] : []};
+        let alive = true, w = null, cleanup = ()=>{};
+        this.leave = ()=>{ alive = false; cleanup(); S.rework({part, zoom:1, clip:CLIP[part0]||null, also:oo.also}); };
+        S.rework(oo).then(w0=>{ if(!alive || !w0) return; w = w0;
+          const TOOLS = [['telo','🧺','Telo e nastro di carta','Copre le parti vicine'],['nulla','🚫','Niente: la nebbia non arriva lontano','Si sporca anche ciò che è vicino'],['giornale','🗞️','Giornale sparso','Si sposta e lascia inchiostro']], WHY = {nulla:'La nebbia di vernice (overspray) arriva sulle parti vicine e le sporca: vanno coperte.', giornale:'Il giornale si sposta e lascia inchiostro: serve un telo fissato con nastro di carta.'};
+          S.html('<h3>Cosa usi?</h3><div class="det-tools">'+TOOLS.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">Scegli la protezione.</p><p class="gm-count"></p><p class="gm-fb"></p>');
+          const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb'), note = S.panel.querySelector('.gm-note');
+          const groups = NB.map(id=>({id, pts:w.scatter(id==='roof'||id==='hood' ? 420 : 360, [id]), nm:NAME[id.replace(/_l$/,'')]||'Parte vicina'})).filter(g=>g.pts.length>20);
+          const sheet = w.dots(groups.reduce((a,g)=>a+g.pts.length,0)+20, '#e4f2ff', .2), items = [];
+          groups.forEach(g=>{ g.items = g.pts.map(sp=>{ const t = {sp, g, laid:false, i:sheet.add(sp.point, sp.normal, 0)}; if(t.i>=0) items.push(t); return t; }).filter(t=>t.i>=0); g.laid = 0; });
+          const fixG = w.dots(60, '#ffd60a', .1), fixD = w.dots(60, '#34c759', .1), holdL = w.dots(12, '#ff9500', .1);
+          let FIX = [], phase = 0, fixed = 0, fin = false, holding = null, hT = 0, hInt = 0, lastW = 0, hi = -1;
+          const HOLD = EASYM ? 300 : 1000, R = .22, NEED = EASYM ? .2 : .5;
+          const share = g=>g.laid/Math.max(1,g.items.length);
+          const lbl = []; const ui = document.createElement('div'); ui.className = 'sm-ui'; (w.canvas.closest('.gm-stage')||document.body).appendChild(ui);
+          groups.forEach(g=>{ const d = document.createElement('div'); d.className = 'mk-lab'; d.textContent = g.nm; ui.appendChild(d); lbl.push({d, g}); });
+          const place = ()=>{ if(!alive) return; const st = ui.getBoundingClientRect(); lbl.forEach(({d,g})=>{ const c = g.items.length ? g.items[Math.floor(g.items.length/2)].sp.point : null; if(!c){ d.style.display='none'; return; } const q = w.project([c.x,c.y,c.z]); d.style.left = (q.x-st.left)+'px'; d.style.top = (q.y-st.top-26)+'px'; d.style.display = q.behind ? 'none' : ''; d.classList.toggle('done', g.done); }); setTimeout(place, 130); };
+          place();
+          const upd = ()=>{ if(phase===1) countEl.textContent = 'Telo steso: '+Math.round(100*Math.min(1, groups.reduce((a,g)=>a+Math.min(1, share(g)/NEED),0)/Math.max(1,groups.length)))+'%'; else if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length; const f1 = groups.reduce((a,g)=>a+Math.min(1, share(g)/NEED),0)/Math.max(1,groups.length); S.progress(phase<2 ? .5*f1 : .5+.5*fixed/Math.max(1,FIX.length)); };
+          const cancelHold = ()=>{ if(!holding) return; clearInterval(hInt); holding = null; if(hi>=0){ holdL.setAlpha(hi, 0); hi = -1; } if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length+' · tieni premuto più a lungo'; };
+          window.addEventListener('pointerup', cancelHold, true); window.addEventListener('pointercancel', cancelHold, true);
+          cleanup = ()=>{ window.removeEventListener('pointerup', cancelHold, true); window.removeEventListener('pointercancel', cancelHold, true); clearInterval(hInt); ui.remove(); w.extra = null; try{ sheet.remove(); fixG.remove(); fixD.remove(); holdL.remove(); }catch(_){} };
+          S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ if(phase>0) return; const id = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
+            if(id==='telo'){ phase = 1; fb.className = 'gm-fb ok'; fb.textContent = 'Telo giusto.'; note.innerHTML = '<b>1 · Stendi il telo</b> col dito su ogni parte vicina (hanno il nome). Poi <b>tieni premuto 1 secondo</b> sui punti gialli per fissarlo con il nastro.'; upd(); setTimeout(()=>S.closePanel && S.closePanel(), 600); }
+            else { const m = WHY[id]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
+          /* il dito tocca le parti vicine: il test è sullo schermo, perché in vista di lavoro si seleziona solo il pezzo */
+          w.extra = e=>{ let best = null, bd = 1e9; const list = phase===2 ? FIX.filter(f=>!f.fixed) : items;
+            list.forEach(t=>{ const P = t.sp.point, q = w.project([P.x,P.y,P.z]); if(q.behind) return; const d = Math.hypot(e.clientX-q.x, e.clientY-q.y); if(d<bd){ bd = d; best = t; } });
+            return best && bd < (phase===2 ? 70 : 60) ? {point:best.sp.point, normal:best.sp.normal, part:'film', it:best} : null; };
+          S.setMove((h, e)=>{
+            if(fin) return; const now = performance.now(), dn = !e || e.type==='pointerdown', it = h && h.it;
+            if(phase===0){ if(dn && now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima la protezione nel pannello (🧰 Pannello).'); } return; }
+            if(!it){ if(phase===2) cancelHold(); return; }
+            if(phase===1){
+              let ch = false; items.forEach(t=>{ if(!t.laid && t.sp.point.distanceTo(it.sp.point) < R){ t.laid = true; t.g.laid++; sheet.setAlpha(t.i, .22); ch = true; } });
+              if(ch){ upd(); groups.forEach(g=>{ g.done = share(g)>=NEED; });
+                if(groups.every(g=>g.done)){ phase = 2;
+                  groups.forEach(g=>{ g.items.forEach(t=>{ if(!t.laid){ t.laid = true; sheet.setAlpha(t.i, .22); } }); const ch2 = g.items.slice().sort(()=>Math.random()-.5), pick = []; ch2.forEach(t=>{ if(pick.length<2 && pick.every(o=>o.sp.point.distanceTo(t.sp.point)>.4)) pick.push(t); }); if(!pick.length && ch2.length) pick.push(ch2[0]); pick.forEach(t=>{ t.fixed = false; t.fg = fixG.add(t.sp.point, t.sp.normal, .95); t.fd = fixD.add(t.sp.point, t.sp.normal, 0); FIX.push(t); }); });
+                  note.innerHTML = '<b>2 · Fissa il telo:</b> <b>tieni premuto 1 secondo</b> su ogni punto giallo, senza muovere il dito.'; fb.className = 'gm-fb'; fb.textContent = ''; upd(); } }
+              return; }
+            if(dn && !holding){ const f = it; if(f.fixed) return; holding = f; hT = now; hi = holdL.add(f.sp.point, f.sp.normal, .3); countEl.textContent = 'Tieni premuto…';
+              hInt = setInterval(()=>{ const p = Math.min(1, (performance.now()-hT)/HOLD); if(hi>=0) holdL.setAlpha(hi, .3+.65*p); countEl.textContent = 'Tieni premuto… '+Math.round(p*100)+'%';
+                if(p>=1){ const ff = holding; clearInterval(hInt); holding = null; holdL.setAlpha(hi, 0); hi = -1; ff.fixed = true; fixed++; fixG.setAlpha(ff.fg, 0); fixD.setAlpha(ff.fd, .95); ff.g.items.forEach(t=>{ if(t.sp.point.distanceTo(ff.sp.point) < .4) sheet.setAlpha(t.i, .38); }); upd();
+                  if(fixed>=FIX.length){ fin = true; S.setMove(null); S.progress(1); fb.className = 'gm-fb ok'; fb.textContent = 'Parti vicine protette.'; setTimeout(()=>S.next(), 1000); } } }, 60); }
+          });
+          if(/[?&](facile|wtest)\b/.test(location.search)) window.__tl = {S, w, items, groups, get FIX(){ return FIX; }, st:()=>({phase, fixed})};
+          upd();
+        });
+      }}]),
       {name:'Colore', layout:'full', leave(){ document.querySelectorAll('.tm-full').forEach(x=>x.remove()); const r = document.querySelector('.gm'); if(r) r.classList.remove('tm-on'); }, tip:'Prepara <b>'+need+' g</b> di vernice: pesa sulla bilancia i <b>grammi di ogni pigmento</b>, uno dopo l\'altro. Con la ricetta esatta arrivi al 100%.', enter(S){
         const root = document.querySelector('.gm.working') || document.querySelector('.gm'); root.classList.add('tm-on');
         const ov = LAB.el('div','tm-full'); root.appendChild(ov); const end = ()=>{ ov.remove(); root.classList.remove("tm-on"); S.next(); };
@@ -177,10 +236,6 @@
       {name:'Cabina', layout:'wide', tip:'Prima di spruzzare imposta la <b>cabina di verniciatura</b>: modalità e temperatura.', enter(S){
         S.choice({q:'Con quale modalità metti la cabina per spruzzare?', o:[['Modalità verniciatura (applicazione): aria filtrata che scende dall\'alto, temperatura ambiente',1,'Giusto: in applicazione l\'aria è pulita e la temperatura moderata.'],['Modalità cottura a 60 °C, così la vernice asciuga subito',0,'No: la cottura si fa dopo, a pezzo verniciato. Spruzzando a caldo la vernice asciuga prima di stendersi.'],['Spengo la ventilazione per non sollevare polvere',0,'No: senza flusso d\'aria i vapori ristagnano, sono pericolosi e la polvere si deposita sul pezzo.']]},
           ()=>dial(S, 'Temperatura della cabina in applicazione', [{label:'Temperatura', unit:'°C', v:40, step:1, min:10, max:80}], v=>{ const r = []; if(v[0]<18) r.push('troppo fredda ('+v[0]+' °C): la vernice scorre male e asciuga lentissima'); if(v[0]>25) r.push('troppo calda ('+v[0]+' °C): i solventi evaporano subito, buccia d\'arancia e bolle'); return r; }, ()=>S.next())); }},
-      coat('Fondo', 'Prima del colore si passa il <b>fondo</b> (primer): uniforma il pezzo, protegge la lamiera e fa aderire la base. Una mano <b>uniforme</b>, passate sovrapposte e senza fermarti.', {col:'#6f7680', cap:1, gain:.34, reg:MODE==='full'?null:'patch'}),
-      {name:'Fondo: asciugatura', layout:'wide', tip:'Il fondo ha i suoi tempi: va fatto <b>asciugare</b> e poi <b>carteggiato fine</b> per togliere granuli e difetti.', enter(S){
-        S.choice({q:'Hai passato il fondo. Cosa fai prima della base?', o:[['Aspetto che asciughi, lo carteggio fine, tolgo la polvere e poi passo la base',1,'Giusto: il fondo asciutto e carteggiato dà una superficie liscia per il colore.'],['Passo subito la base sul fondo ancora fresco',0,'No: il fondo fresco si rovina e la base non aderisce bene.'],['Carteggio con carta grossa per togliere tutto il fondo',0,'No: la carta grossa lascia graffi che si vedono sotto il colore.'],['Passo il trasparente sul fondo',0,'No: il trasparente va sopra la base, non sul fondo.']]},
-          ()=>S.wipe({title:'Carteggia il fondo con carta fine', hint:'Tieni premuto e passa la carta fine (P500–P800) su tutto il pezzo, poi togli la polvere.', color:'#a9aeb4'}, ()=>S.next())); }},
       coat('Base · 1ª mano', 'Dai la <b>prima mano</b>: leggera, non coprente al 100%. Tieni premuto e passa con passate che si sovrappongono. Non fermarti: cola.', {cap:.6, reg:MODE==='full'?null:'patch'}),
       {name:'Flash-off', layout:'wide', tip:'Tra una mano e l\'altra serve il tempo di evaporazione.', enter(S){
         S.choice({q:'Hai dato la prima mano di base. Come procedi per la seconda?', o:[['Aspetto il flash-off indicato dalla scheda tecnica (alcuni minuti, la vernice diventa opaca), poi seconda mano',1,'Giusto: così i solventi evaporano e la seconda mano non cola né fa bolle.'],['Do subito la seconda mano, bagnato su bagnato',0,'No: i solventi restano intrappolati e la vernice cola.'],['Aspetto che sia completamente dura e carteggio',0,'No: la base non si carteggia tra le mani, si rovina l\'effetto del colore.'],['Soffio aria compressa sul pezzo per asciugare',0,'No: sposta la polvere e lascia segni.']]}, ()=>S.next()); }},
@@ -189,8 +244,7 @@
         S.choice({q:'Hai steso la base. Cosa fai ora?', o:[['Aspetto il tempo di evaporazione (flash-off) indicato dalla scheda, poi il trasparente',1,'Giusto: i solventi della base evaporano e il trasparente non rimane intrappolato.'],['Do subito il trasparente bagnato su bagnato senza aspettare',0,'No: i solventi restano intrappolati e compaiono bolle e opacità.'],['Passo la mano per vedere se è asciutta',0,'No: lasci impronte nella vernice fresca.'],['Soffio con aria compressa per asciugarla in fretta',0,'No: spostano la polvere e rovinano l\'aspetto della base.']]}, ()=>S.next()); }},
       {name:'Trasparente', layout:'wide', tip:'Dopo la base arriva il <b>trasparente</b>: lucentezza e protezione.', enter(S){
         S.choice({q:'Come prepari il trasparente?', o:[['Trasparente 2K con indurente nel rapporto della scheda tecnica, filtrato prima di versarlo nella pistola',1,'Giusto: il rapporto di catalisi e il filtro garantiscono durezza e niente impurità.'],['Lo uso puro, senza indurente',0,'No: senza indurente il trasparente non polimerizza e resta molle.'],['Aggiungo indurente a occhio',0,'No: il rapporto va pesato o misurato con la riga di miscelazione.'],['Lo verso nella pistola senza filtrarlo',0,'No: le impurità finiscono sul pezzo.']]}, ()=>S.next()); }},
-      coat('Trasparente · 1ª mano', 'Passa il <b>trasparente</b>: è incolore, lo riconosci dal <b>riflesso lucido chiaro</b> che stende sul colore. Prima mano media: tieni premuto e sovrapponi le passate.', {clear:1, cap:.5, gain:.3}),
-      coat('Trasparente · 2ª mano', 'Seconda mano di <b>trasparente</b> (il riflesso lucido si fa più <b>pieno</b>): più bagnata, per la lucentezza. Attenzione alle colature.', {clear:1, cap:.5, gain:.3}),
+      coat('Trasparente', 'Terza e ultima passata: il <b>trasparente</b>: è incolore, lo riconosci dal <b>riflesso lucido chiaro</b> che stende sul colore. Una sola mano, uniforme e bagnata: tieni premuto e sovrapponi le passate.', {clear:1, cap:.6, gain:.34}),
       {name:'Cottura', layout:'wide', tip:'Ultimo passo in cabina: la <b>cottura</b>.', enter(S){
         S.choice({q:'Il trasparente è steso. Cosa fai prima di cuocere?', o:[['Aspetto il flash-off del trasparente, poi passo la cabina in modalità cottura',1,'Giusto: prima i solventi evaporano, poi si porta in temperatura.'],['Accendo subito la cottura al massimo',0,'No: troppo caldo troppo presto fa bolle (pinholes).'],['Apro la cabina e lascio asciugare all\'aria sul banco',0,'No: la polvere si attacca e i tempi sono lunghissimi.']]},
           ()=>dial(S, 'Cottura in cabina', [{label:'Temperatura', unit:'°C', v:40, step:5, min:20, max:100},{label:'Tempo', unit:'min', v:10, step:5, min:5, max:90}], v=>{ const r = []; if(v[0]<55) r.push('temperatura troppo bassa ('+v[0]+' °C): il trasparente non indurisce bene'); if(v[0]>70) r.push('temperatura troppo alta ('+v[0]+' °C): bolle e ingiallimento'); if(v[1]<25) r.push('tempo troppo breve ('+v[1]+' min): cottura incompleta'); if(v[1]>40) r.push('tempo troppo lungo ('+v[1]+' min): spreco e stress del pezzo'); return r; }, ()=>S.next())); }},

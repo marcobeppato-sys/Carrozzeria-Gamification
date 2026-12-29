@@ -102,7 +102,7 @@
   G2.playDisassembly = function(cx, part, lvInfo, hooks){
     const lvl = (hooks && hooks.lvl) | 0, part0 = part.replace(/_l$/,''), left = /_l$/.test(part), sgn = left ? 1 : -1, PL = PLAN[part0] || PLAN.door;
     const bagState = {};   // id sacchetto -> {name,color,tot,in}
-    const allGroups = PL.screws.concat(PL.clips ? [PL.clips] : []);
+    const allGroups = PL.screws.concat(PL.clips ? [PL.clips] : []); const ALL = [];
     allGroups.forEach(gp=>{ const b = bagState[gp.id] = {id:gp.id, name:gp.bag, color:gp.color, tot:gp.pts.length, got:0, kind:gp.kind}; });
     const dirOf = (a)=>a==='o' ? [sgn,0,0] : a==='i' ? [-sgn,0,0] : AXN[a];
     const aux = ()=>CENTER[part0] || [sgn,0,0];
@@ -167,7 +167,7 @@
 
     /* ---------- passo: scelta dell'azione e pressione prolungata (preparazione, batteria, vetro...) ---------- */
     const actStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
-      const U = mkUI(S), W = S.w; let ok = false; W.ghost(false);
+      const U = mkUI(S), W = S.w; let ok = false; W.ghost(true);
       S.html('<h3>Cosa fai?</h3><div class="det-tools">'+o.opts.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-fb"></p>');
       const fb = S.panel.querySelector('.gm-fb'); let hb = null;
       S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ const op = o.opts.find(x=>x[0]===b.dataset.id);
@@ -175,6 +175,17 @@
         if(op[4]){ ok = true; fb.className = 'gm-fb ok'; fb.textContent = pend ? 'Scelta giusta: ora tocca i cerchi blu e stendi il telo sulla vernice vicina.' : 'Scelta giusta: ora tieni premuto il pulsante.'; if(!hb && !pend){ hb = holdBtn(U.ui, o.hold, 1000, async ()=>{ fb.textContent = o.after; S.progress(1); if(o.run) await o.run(S, W); setTimeout(()=>S.next(), 900); }); }
           S.closePanel && setTimeout(()=>S.closePanel(), 600); }
         else { ok = false; S.mistake(op[5]); fb.className = 'gm-fb bad'; fb.textContent = op[5]; if(hb){ hb.remove(); hb = null; } } });
+      let handIv = 0;
+      if(o.hands){   // dove mettere le mani, in due persone, per sollevare il pezzo
+        const bd = W.bounds(), c = [0,1,2].map(k=>(bd.min[k]+bd.max[k])/2), ext = [0,1,2].map(k=>(bd.max[k]-bd.min[k])/2), od = o.hands, ax = od.map(Math.abs).indexOf(Math.max.apply(null, od.map(Math.abs))), sg = Math.sign(od[ax])||1;
+        const oa = [0,1,2].filter(k=>k!==ax), lg = ext[oa[0]]>=ext[oa[1]] ? oa[0] : oa[1], sh = lg===oa[0] ? oa[1] : oa[0];
+        const mk = (u,v)=>{ const P = c.slice(); P[ax] = (sg>0 ? bd.max[ax] : bd.min[ax]); P[lg] = c[lg]+u*ext[lg]; P[sh] = c[sh]+v*ext[sh]; return P; };
+        const H = [[-.72,-.45,1,'mano sinistra'],[-.72,.45,1,'mano destra'],[.72,-.45,2,'mano sinistra'],[.72,.45,2,'mano destra']], hel = [];
+        H.forEach(([u,v,pn,lb])=>{ const d = el('div','sm-hand p'+pn,'<i>'+(pn===1?'🧑':'🧑‍🔧')+'</i><b>Persona '+pn+'</b><small>'+lb+'</small>'); U.ui.appendChild(d); hel.push({d, P:mk(u,v)}); });
+        const dv = od.slice(), dl = Math.hypot(dv[0],dv[1],dv[2])||1, big = (Math.max.apply(null, ext)*2+.9)*2.1;
+        setTimeout(()=>{ W.view(dv.map(x=>x/dl), big, c, 500); }, 420);
+        const place = ()=>{ const st = U.stage.getBoundingClientRect(); hel.forEach(({d,P})=>{ const q = W.project(P); d.style.left = (q.x-st.left)+'px'; d.style.top = (q.y-st.top)+'px'; d.style.display = q.behind ? 'none' : ''; }); };
+        handIv = setInterval(place, 90); place(); }
       let pend = 0, spotIv = 0; const spotEls = [];
       if(o.spots){
         const bd = W.bounds(), c = [0,1,2].map(k=>(bd.min[k]+bd.max[k])/2), ext = [0,1,2].map(k=>(bd.max[k]-bd.min[k])/2), od = o.spots, ax = od.map(Math.abs).indexOf(Math.max.apply(null, od.map(Math.abs))), sg = Math.sign(od[ax])||1;
@@ -194,7 +205,7 @@
       }
       if(o.camera) setTimeout(()=>o.camera(W), 220);
       if(dbg) window.__sm = {S, act:o};
-      this.leave = ()=>{ clearInterval(spotIv); U.kill(); };
+      this.leave = ()=>{ clearInterval(spotIv); clearInterval(handIv); U.kill(); };
     }});
 
     /* ---------- passo: viti, clip e connettori sul pezzo ---------- */
@@ -204,10 +215,12 @@
       W.ghost(true);
       const pos = resolve(W, gp), ctr = ctrOf(pos), cf = camFor(V.norm(pos.reduce((a,p)=>V.add(a,p.axis),[0,0,0])), ctr, spreadOf(pos, ctr));
       setTimeout(()=>{ if(alive) W.view(cf.dir, cf.dir ? cf.dist : 1.2, cf.tgt, 600); }, 230);
+      const passive = []; ALL.forEach(g2=>{ if(g2===gp) return; try{ resolve(W, g2).forEach(p2=>passive.push(W.bolt({point:p2.point, axis:p2.axis, kind:g2.kind, size:SZ*.85, ring:false}))); }catch(_){} });   // anche le altre viti e parti da togliere restano in vista
       pos.forEach(p=>{ const F = W.bolt({point:p.point, axis:p.axis, kind:gp.kind, size:SZ, ring:!VER}); items.push({F, p, acc:0, last:null, t:0, done:false, bagged:gp.kind==='conn', chip:null}); });
       const verb = gp.kind==='conn' ? 'Tocca ogni connettore per scollegarlo' : gp.kind==='clip' ? 'Tocca ogni clip per sganciarla, poi mettila nel sacchetto' : 'Gira il dito in senso orario ↻ sulla vite, poi mettila nel sacchetto';
       S.html('<h3>Cosa usi?</h3><div class="det-tools">'+tools.ids.map(id=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+TL[id][0]+'</b><span>'+esc(TL[id][1])+'<small>'+esc(TL[id][2])+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(verb)+'. Se non vedi i punti, gira l\'auto con il dito fuori dal pezzo.</p><p class="gm-count"></p><p class="gm-fb"></p>');
       const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
+      S.panel.insertAdjacentHTML('beforeend','<div class="sm-leg"><b>Da togliere per smontare il pezzo</b>'+ALL.map(g=>'<span class="'+(g===gp?'cur':'')+'">'+(g===gp?'▶ ':'• ')+esc(g.name)+'</span>').join('')+'</div>');
       const chipTool = el('div','sm-tool','🧰 <span>Scegli l\'attrezzo</span>'); U.ui.appendChild(chipTool); chipTool.onclick = ()=>S.panelOpen && S.panelOpen();
       const note = el('div','sm-note'); U.ui.appendChild(note); let noteT = 0;
       const say = (t, bad)=>{ note.textContent = t; note.classList.toggle('bad', !!bad); note.classList.add('on'); clearTimeout(noteT); noteT = setTimeout(()=>note.classList.remove('on'), 2200); };
@@ -276,25 +289,26 @@
         it.last = ang;
       });
       if(dbg) window.__sm = {S, W, items, chips, bagState, gp, say, complete, project:p=>W.project(p)};
-      this.leave = ()=>{ alive = false; W.extra = null; items.forEach(i=>{ try{ i.F.remove(); }catch(_){} }); chips.forEach(c=>c.remove()); U.kill(); };
+      this.leave = ()=>{ alive = false; W.extra = null; passive.forEach(x=>{ try{ x.remove(); }catch(_){} }); items.forEach(i=>{ try{ i.F.remove(); }catch(_){} }); chips.forEach(c=>c.remove()); U.kill(); };
     }});
 
     /* ---------- passi senza oggetti sul pezzo ---------- */
-    const PRE = actStep({spots:offVec, partId:part0, name:'Proteggi e prepara', tip:'Prima di toccare il pezzo si <b>prepara il lavoro</b>: telo sulla vernice vicina e sacchetti etichettati per viti e clip. Ci sono i <b>DPI</b>: guanti, occhiali e scarpe.', note:'Scegli che cosa fai, poi tieni premuto il pulsante.', hold:'Tieni premuto: prepara', after:'Vernice protetta e sacchetti pronti.',
-      opts:[['prep','🧰','Telo sulla vernice vicina e sacchetti etichettati','Il rimontaggio è facile e nulla si graffia',true],['subito','🔧','Inizio subito a svitare','Si perdono viti e posizioni',false,'Senza telo e sacchetti rovini la vernice vicina e al rimontaggio non sai dove vanno viti e clip.'],['forza','🔨','Tolgo il pezzo con la forza','Si rompono clip e attacchi',false,'La forza rompe clip e attacchi: prima si prepara il lavoro.']]});
+    const PRE = actStep({name:'Prepara il lavoro', tip:'Prima di toccare il pezzo si <b>prepara il lavoro</b>: sacchetti etichettati per viti e clip e attrezzi pronti. Ci sono i <b>DPI</b>: guanti, occhiali e scarpe.', note:'Scegli che cosa fai, poi tieni premuto il pulsante.', hold:'Tieni premuto: prepara', after:'Sacchetti e attrezzi pronti.',
+      opts:[['prep','🧰','Sacchetti etichettati e attrezzi pronti','Il rimontaggio è facile e nulla si perde',true],['subito','🔧','Inizio subito a svitare','Si perdono viti e posizioni',false,'Senza sacchetti etichettati al rimontaggio non sai dove vanno viti e clip, e le viti si perdono.'],['forza','🔨','Tolgo il pezzo con la forza','Si rompono clip e attacchi',false,'La forza rompe clip e attacchi: prima si prepara il lavoro.']]});
     const BATT = actStep({name:'Batteria e airbag', tip:'Con <b>sensori e airbag</b> nel pezzo si lavora senza alimentazione: prima si toglie la corrente e si aspetta, poi si smonta.', note:'Scegli come metti in sicurezza, poi tieni premuto il pulsante.', hold:'Tieni premuto: scollega', after:'Batteria scollegata e tempo di attesa rispettato.',
       opts:[['neg','🔋','Quadro spento, polo negativo scollegato, attesa','Airbag e centraline si scaricano',true],['pos','⚡','Scollego il polo positivo per primo','Scintille se la chiave tocca la carrozzeria',false,'Si toglie prima il negativo (massa): senza scintille se la chiave tocca la carrozzeria.'],['no','🚫','Lavoro con la batteria collegata','Rischio che l\'airbag si apra',false,'Con la batteria collegata l\'airbag può aprirsi: serve la procedura.']]});
     const HV = actStep({name:'Alta tensione', tip:'L\'<b>auto elettrica</b> ha cavi arancioni ad <b>alta tensione</b>: sono pericolosi per la vita. Serve una procedura precisa e personale formato.', note:'Scegli la procedura, poi tieni premuto il pulsante.', hold:'Tieni premuto: disattiva', after:'Tensione misurata a zero: si può lavorare.',
       opts:[['hv','🧤','Guanti isolanti, connettore di servizio, attesa e misura','Solo la misura dà la certezza',true],['presto','⏩','Scollego e lavoro subito','I condensatori hanno ancora carica',false,'I condensatori restano carichi: si attende e si misura che non ci sia tensione.'],['nudo','✋','Tocco i cavi arancioni a mani nude','Pericolo di morte',false,'I cavi arancioni sono ad alta tensione: servono guanti isolanti e procedura.']]});
     const WINDOW = actStep({name:'Vetro e alzacristallo', tip:'Nella portiera c\'è il <b>vetro</b> con l\'alzacristallo: va bloccato prima di togliere il pannello interno.', note:'Scegli come lo blocchi, poi tieni premuto il pulsante.', hold:'Tieni premuto: blocca', after:'Vetro alzato e bloccato con il nastro.',
       opts:[['nastro','🟨','Vetro alzato e bloccato con nastro','Non scorre e non si rompe',true],['giu','⬇️','Lo lascio abbassato','Scende e può rompersi',false,'Senza il meccanismo il vetro scende e può rompersi o ferire.'],['toglie','🪟','Lo tolgo e lo appoggio sul pavimento','Si rompe o si graffia',false,'Un vetro appoggiato sul pavimento si rompe o si graffia.']]});
-    const OFF = actStep({name:'Stacca il pezzo', tip:'Con viti, clip e cavi staccati il pezzo si <b>toglie</b> con attenzione e si appoggia bene.', note:'Scegli come lo togli, poi tieni premuto per sollevarlo.', hold:'Tieni premuto: solleva', after:'Pezzo staccato dall\'auto.',
+    const OFF = actStep({hands:offVec, name:'Stacca il pezzo', tip:'Con viti, clip e cavi staccati il pezzo si <b>toglie</b> in <b>due persone</b>: mani nei punti indicati, uno per lato, e lo si appoggia bene.', note:'Scegli come lo togli, poi tieni premuto per sollevarlo.', hold:'Tieni premuto: solleva', after:'Pezzo staccato dall\'auto.',
       opts:[['due','🧍‍♂️','In due, sul carrello imbottito','Il pezzo non cade e non si graffia',true],['solo','🙋','Da solo, appoggiato sul pavimento','Si piega la lamiera',false,'Da soli si rischia di farlo cadere: si piega la lamiera e ci si fa male.'],['forza','💪','Tirando con forza','Si rompono clip e attacchi',false,'Tirare con forza rompe clip e attacchi.']],
       run:async (S,W)=>{ W.ghost(false); W.clip(true); await W.detach(offVec, 1700); const b = W.bounds(), c = [(b.min[0]+b.max[0])/2,(b.min[1]+b.max[1])/2,(b.min[2]+b.max[2])/2]; await W.view(V.norm(V.add(aux(), [0,.35,0])), 3.6+V.len(offVec)*.6, V.add(c, offVec, .5), 800); }});
     const TIDY = actStep({name:'Riordino e controllo', tip:'Finito lo smontaggio si <b>riordina</b> e si controlla il lavoro: così il rimontaggio è facile.', note:'Scegli che cosa fai, poi tieni premuto il pulsante.', hold:'Tieni premuto: chiudi il lavoro', after:'Viti ordinate, pezzo controllato, scheda compilata.',
       opts:[['ord','📋','Viti nei sacchetti con il nome, controllo e scheda','Il rimontaggio è facile',true],['fret','🏃','Lascio tutto sul banco','Viti mescolate e pezzi graffiati',false,'Le viti di zone diverse si mescolano e il pezzo si graffia.'],['no','🙈','Non controllo nulla','Graffi e clip rotte passano inosservati',false,'Un controllo finale evita contestazioni e ritardi.']]});
 
     const steps = [photoStep(), PRE];
+    ALL.push(...[lvl>=1 ? PL.conn : null, ...PL.screws, PL.clips].filter(Boolean));
     if(lvl===3) steps.push(HV);
     if(lvl>=2) steps.push(BATT);
     if(lvl>=1 && PL.conn) steps.push(fastStep(PL.conn));

@@ -51,3 +51,6 @@
 .sm-spot{position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:5px; padding:4px 10px 4px 6px; border-radius:999px; border:2px solid #4aa3ff; background:#0e2a4ae6; color:#dff0ff; font:800 12px inherit; font-family:inherit; cursor:pointer; pointer-events:auto; animation:smpulse 1.2s infinite}
 .sm-spot i{font-style:normal; font-size:16px} .sm-spot.on{border-color:#34c759; background:#123a24e6; animation:none}
 @keyframes smpulse{0%,100%{box-shadow:0 0 0 0 #4aa3ff88}50%{box-shadow:0 0 0 9px #4aa3ff00}}
+
+.sm-leg{margin-top:10px; padding:8px 10px; border-radius:10px; background:#101722; border:1px solid #2c3a55; display:flex; flex-direction:column; gap:3px; font-size:12px; color:#9fb2cf} .sm-leg b{color:#dff0ff; font-size:12px; margin-bottom:2px} .sm-leg .cur{color:#ffd60a; font-weight:800}
+.sm-hand{position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; padding:3px 10px; border-radius:14px; background:#0e1a30e6; border:2px solid #4aa3ff; color:#dff0ff; font-weight:800; font-size:11.5px; line-height:1.15; pointer-events:none} .sm-hand i{font-style:normal; font-size:18px} .sm-hand small{font-weight:600; opacity:.85} .sm-hand.p2{border-color:#ff9a52; background:#2e1a0ee6; color:#ffe9d6}
