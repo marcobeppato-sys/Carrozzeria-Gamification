@@ -1,10 +1,10 @@
 /* ===== GAME 12: SMONTAGGIO REALE =====
    Il pezzo resta attaccato all'auto (vicini trasparenti per vedere i fissaggi), viti e clip sono oggetti 3D nei punti dove
-   stanno davvero, si svitano girando il dito in senso orario, finiscono nei sacchetti con il nome e alla fine il pezzo si stacca. */
+   stanno davvero, si svitano girando il dito in senso antiorario, finiscono nei sacchetti con il nome e alla fine il pezzo si stacca. */
 (function(){
   const LAB = window.LAB, G2 = LAB.g2, K = G2.stepKit, esc = K.esc, shuffle = K.shuffle;
   const easy = ()=>!!G2.easy, ver = ()=>LAB.state && LAB.state.mode==='verifica';
-  const CLOCKWISE = true;   // verso richiesto per svitare nel gioco (orario, visto da chi guarda la vite)
+  const CLOCKWISE = false;   // verso richiesto per svitare nel gioco (orario, visto da chi guarda la vite)
   const V = {add:(a,b,k)=>[a[0]+b[0]*(k==null?1:k), a[1]+b[1]*(k==null?1:k), a[2]+b[2]*(k==null?1:k)], len:a=>Math.hypot(a[0],a[1],a[2]),
     norm:a=>{ const l = Math.hypot(a[0],a[1],a[2])||1; return [a[0]/l, a[1]/l, a[2]/l]; }, dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
     cross:(a,b)=>[a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]};
@@ -209,7 +209,7 @@
     }});
 
     /* ---------- passo: viti, clip e connettori sul pezzo ---------- */
-    const fastStep = gp=>({name:gp.name, tip:gp.kind==='conn' ? 'Prima di staccare il pezzo si <b>scollegano i connettori</b>: premi la linguetta e sfila, mai tirare i cavi.' : gp.kind==='clip' ? 'Le clip si sganciano con la <b>leva in plastica</b>: non graffia la vernice e le clip si rompono meno. Mettile nel sacchetto giusto.' : 'Svita con l\'attrezzo giusto girando il dito <b>in senso orario ↻</b> attorno alla vite. Poi mettila nel <b>sacchetto con il suo nome</b>.', layout:'full', enter(S){
+    const fastStep = gp=>({name:gp.name, tip:gp.kind==='conn' ? 'Prima di staccare il pezzo si <b>scollegano i connettori</b>: premi la linguetta e sfila, mai tirare i cavi.' : gp.kind==='clip' ? 'Le clip si sganciano con la <b>leva in plastica</b>: non graffia la vernice e le clip si rompono meno. Mettile nel sacchetto giusto.' : 'Svita con l\'attrezzo giusto girando il dito <b>in senso antiorario ↺</b> attorno alla vite. Poi mettila nel <b>sacchetto con il suo nome</b>.', layout:'full', enter(S){
       const U = mkUI(S), W = S.w, VER = ver(), isScrew = !(gp.kind==='clip' || gp.kind==='conn'), SZ = .036, turns = easy() ? .2 : 1.3, tools = toolSet(gp.kind, gp.tool);
       let cur = null, lastMsg = 0; const items = [], chips = []; let alive = true;
       W.ghost(true);
@@ -217,7 +217,7 @@
       setTimeout(()=>{ if(alive) W.view(cf.dir, cf.dir ? cf.dist : 1.2, cf.tgt, 600); }, 230);
       const passive = []; ALL.forEach(g2=>{ if(g2===gp) return; try{ resolve(W, g2).forEach(p2=>passive.push(W.bolt({point:p2.point, axis:p2.axis, kind:g2.kind, size:SZ*.85, ring:false}))); }catch(_){} });   // anche le altre viti e parti da togliere restano in vista
       pos.forEach(p=>{ const F = W.bolt({point:p.point, axis:p.axis, kind:gp.kind, size:SZ, ring:!VER}); items.push({F, p, acc:0, last:null, t:0, done:false, bagged:gp.kind==='conn', chip:null}); });
-      const verb = gp.kind==='conn' ? 'Tocca ogni connettore per scollegarlo' : gp.kind==='clip' ? 'Tocca ogni clip per sganciarla, poi mettila nel sacchetto' : 'Gira il dito in senso orario ↻ sulla vite, poi mettila nel sacchetto';
+      const verb = gp.kind==='conn' ? 'Tocca ogni connettore per scollegarlo' : gp.kind==='clip' ? 'Tocca ogni clip per sganciarla, poi mettila nel sacchetto' : 'Gira il dito in senso antiorario ↺ sulla vite, poi mettila nel sacchetto';
       S.html('<h3>Cosa usi?</h3><div class="det-tools">'+tools.ids.map(id=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+TL[id][0]+'</b><span>'+esc(TL[id][1])+'<small>'+esc(TL[id][2])+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(verb)+'. Se non vedi i punti, gira l\'auto con il dito fuori dal pezzo.</p><p class="gm-count"></p><p class="gm-fb"></p>');
       const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
       S.panel.insertAdjacentHTML('beforeend','<div class="sm-leg"><b>Da togliere per smontare il pezzo</b>'+ALL.map(g=>'<span class="'+(g===gp?'cur':'')+'">'+(g===gp?'▶ ':'• ')+esc(g.name)+'</span>').join('')+'</div>');
@@ -280,7 +280,7 @@
           if(!CLOCKWISE) da = -da;
           const wasCw = it.acc;
           it.acc = Math.max(0, it.acc+da);
-          if(da<0 && it.acc<=0 && now-lastMsg>1600){ lastMsg = now; say('Gira in senso orario ↻', true); }
+          if(da<0 && it.acc<=0 && now-lastMsg>1600){ lastMsg = now; say('Gira in senso antiorario ↺', true); }
           else if(it.acc-wasCw>0 && !it.said){ it.said = true; }
           const eye = W.eye(), toEye = V.add(eye, it.p.point, -1);
           const p = Math.min(1, it.acc/(Math.PI*2*turns));

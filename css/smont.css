@@ -29,9 +29,9 @@
 .sm-hold.ok{border-color:#34c759}
 .sm-hold.ok i{background:#34c759}
 /* foto: come lo screenshot di un telefono, poi se ne va */
-.sm-cam{position:absolute; right:14px; top:50%; transform:translateY(-50%); width:74px; height:74px; border-radius:50%; border:3px solid #fff; background:#e5352b; color:#fff; font-size:30px; line-height:1; display:grid; place-items:center; box-shadow:0 4px 14px #000a}
+.sm-cam{position:absolute; right:calc(50% - 37px); top:auto; bottom:18px; transform:none; width:74px; height:74px; border-radius:50%; border:3px solid #fff; background:#e5352b; color:#fff; font-size:30px; line-height:1; display:grid; place-items:center; box-shadow:0 4px 14px #000a}
 .sm-cam small{font-size:10px; font-weight:900; letter-spacing:.05em; margin-top:-8px}
-.sm-cam:active{transform:translateY(-50%) scale(.94)}
+.sm-cam:active{transform:scale(.94)}
 .sm-cam:disabled{opacity:.4}
 .sm-shots{position:absolute; left:10px; bottom:10px; display:flex; flex-direction:column; gap:8px; pointer-events:none}
 .sm-shot{position:relative; width:150px; padding:4px; border-radius:12px; background:#f4f6fa; box-shadow:0 6px 18px #000a; transform:translateX(-190px); opacity:0; transition:transform .4s cubic-bezier(.2,.9,.3,1), opacity .35s}
