@@ -214,7 +214,7 @@
     hud.querySelector('.gm-drawer-btn').onclick = ()=>work.classList.toggle('open');
     hud.querySelectorAll('.gm-tools button[data-m]').forEach(b=>b.onclick = ()=>{ mode = b.dataset.m; W && W.mode(mode); hud.querySelectorAll('.gm-tools button[data-m]').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); });
     if(o.primer) car.paint({...o.paint, color:o.primer});
-    car.work({part:o.part, outward:/^(fender|rear)(_l)?$/.test(o.part||''), zoom:o.zoom||1, clip:o.clip||null, also:o.also||[], whole:!!o.whole}).then(w=>{
+    car.work({part:o.part, outward:!o.context && /^(fender|rear)(_l)?$/.test(o.part||''), zoom:o.zoom||1, clip:o.clip||null, also:o.also||[], whole:!!o.whole, context:!!o.context}).then(w=>{
       if(!alive){ if(w) w.exit(); return; }
       if(!w){ LAB.modal('<h2 class="kr">PARTE NON DISPONIBILE</h2><p>Questa parte non si trova su questo veicolo. Scegline un\'altra.</p>', [{label:'OK', fn:exit}]); return; }
       W = w; S.w = w;

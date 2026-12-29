@@ -860,7 +860,7 @@
         const me = new THREE.Mesh(ge, mt); me.userData.part = d.part; me.renderOrder = 5; me.frustumCulled = false; scene.add(me); decalMeshes.push(me); });
       draw(); }
     const setDecClip = pl=>{ decClip = pl && pl.length ? pl : null; decalMeshes.forEach(m=>{ m.material.clippingPlanes = decClip; m.material.needsUpdate = true; }); };
-    function draw(){ if(!req) req = requestAnimationFrame(()=>{ req = 0; if(floor) floor.visible = !working; if(working && working.tick) working.tick(); decalMeshes.forEach(d=>{ const g = parts[d.userData.part]; d.visible = !!g && g.visible!==false; }); renderer.render(scene, camera); placeMark(); }); }
+    function draw(){ if(!req) req = requestAnimationFrame(()=>{ req = 0; if(floor) floor.visible = !working || !!working.ctx; if(working && working.tick) working.tick(); decalMeshes.forEach(d=>{ const g = parts[d.userData.part]; d.visible = !!g && g.visible!==false; }); renderer.render(scene, camera); placeMark(); }); }
     const pcenter = bb.getCenter(V()), phalf = bb.getSize(V()).multiplyScalar(.5);
     function placePins(){
       if(!hero || !opts.pins || !opts.pins.length) return;
@@ -953,7 +953,7 @@
       if(working) working.exit();
       split();
       const keep = o.whole ? new Set(Object.keys(parts).filter(id=>!id.startsWith('int_'))) : new Set([o.part].concat(o.also||[])), was = {};
-      for(const id in parts){ was[id] = parts[id].visible; parts[id].visible = o.whole ? true : keep.has(id); }
+      for(const id in parts){ was[id] = parts[id].visible; parts[id].visible = (o.whole||o.context) ? true : keep.has(id); }
       if(marker) marker.visible = false;
       scene.updateMatrixWorld(true);
       const box = new THREE.Box3(); keep.forEach(id=>{ if(boxes[id]) box.union(boxes[id]); });
@@ -972,12 +972,13 @@
          Con o.clip (misure di riferimento) si taglia il pezzo con piani esatti: bordi netti e dritti. */
       const restore = [];
       let locked = false; const clipPl = []; setTimeout(()=>setDecClip(clipPl), 0);
+      const clipMats = [];
       if(o.clip && renderer){
         renderer.localClippingEnabled = true;
         const zw = z => fromRef(0,0,z).z, yw = y => fromRef(0,y,0).y, planes = clipPl;
         if(o.clip.z){ planes.push(new THREE.Plane(V(0,0,1), -zw(o.clip.z[0])), new THREE.Plane(V(0,0,-1), zw(o.clip.z[1]))); }
         if(o.clip.y){ planes.push(new THREE.Plane(V(0,1,0), -yw(o.clip.y[0])), new THREE.Plane(V(0,-1,0), yw(o.clip.y[1]))); }
-        meshesW.forEach(m=>{ restore.push([m, m.material]); const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; mt.customProgramCacheKey = ()=>'wrap5clip'; } mt.clippingPlanes = planes; mt.side = THREE.DoubleSide; m.material = mt; });
+        meshesW.forEach(m=>{ restore.push([m, m.material]); const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; mt.customProgramCacheKey = ()=>'wrap5clip'; } mt.clippingPlanes = o.context ? null : planes; mt.side = THREE.DoubleSide; m.material = mt; clipMats.push(mt); });
       }
       /* parafango e fiancata: la mesh unica comprende anche l'interno del passaruota (nero, rivolto in basso/dentro): si tengono solo i triangoli rivolti verso l'esterno */
       const geoRestore = [];
@@ -1026,20 +1027,49 @@
           remove(){ scene.remove(pts); } };
         geo.setDrawRange(0,0); layers.push(L); return L;
       };
+      const cleanups = [], vv = a=>Array.isArray(a) ? V(a[0],a[1],a[2]) : a;
       working = {
+        ctx:!!o.context,
         tick(){ const sc = renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)); layers.forEach(L=>{ L.pts.material.uniforms.scale.value = sc; }); },
         exit(){
-          setDecClip(null); meshesW.forEach(m=>{ delete m.raycast; }); layers.forEach(L=>{ L.remove(); }); restore.forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); geoRestore.forEach(([m,g])=>{ if(!g){ m.visible = true; return; } m.geometry.dispose(); m.geometry = g; }); for(const id in parts) parts[id].visible = was[id]!==false;
+          cleanups.splice(0).forEach(f=>{ try{ f(); }catch(_){} }); setDecClip(null); meshesW.forEach(m=>{ delete m.raycast; }); layers.forEach(L=>{ L.remove(); }); restore.forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); geoRestore.forEach(([m,g])=>{ if(!g){ m.visible = true; return; } m.geometry.dispose(); m.geometry = g; }); for(const id in parts) parts[id].visible = was[id]!==false;
           if(marker) marker.visible = true; controls.enabled = true; controls.enableRotate = true; controls.enablePan = false; controls.touches = {ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_ROTATE}; controls.mouseButtons = {LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN}; controls.minDistance = old.min; controls.maxDistance = old.max;
           WU.uLay.value.x = -1; working = null; home();
         }
       };
+
+      let vtx = null, bnd = null; const ghosted = [];
+      cleanups.push(()=>{ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); });
+      const mkFastener = sp=>{
+        const s = sp.size||.02, kind = sp.kind||'bolt', ax = sp.axis.clone().normalize();
+        const M = (c, me, ro)=>own(new THREE.MeshStandardMaterial({color:c, metalness:me==null?.7:me, roughness:ro==null?.35:ro, emissive:0x2a2a2a}));
+        const outer = new THREE.Group(), inner = new THREE.Group(); outer.add(inner);
+        const add = (geo, mat, x, y, z)=>{ const m = new THREE.Mesh(own(geo), mat); m.position.set(x||0,y||0,z||0); inner.add(m); return m; };
+        const zinc = M(0xc9ced6,.85,.3), dark = M(0x23262b,.5,.5), blk = M(0x15171a,.1,.7), pla = M(0xe8e2cf,0,.8);
+        if(kind==='bolt'){ add(new THREE.CylinderGeometry(.95*s,.95*s,.7*s,6), zinc, 0,.55*s,0); add(new THREE.CylinderGeometry(1.3*s,1.3*s,.2*s,24), zinc, 0,.1*s,0); add(new THREE.CylinderGeometry(.42*s,.42*s,3*s,12), zinc, 0,-1.5*s,0); }
+        else if(kind==='torx'){ add(new THREE.CylinderGeometry(.85*s,.95*s,.6*s,22), dark, 0,.3*s,0); add(new THREE.CylinderGeometry(.5*s,.5*s,.12*s,6), blk, 0,.62*s,0); add(new THREE.CylinderGeometry(.4*s,.4*s,3*s,12), zinc, 0,-1.5*s,0); }
+        else if(kind==='screw'){ add(new THREE.CylinderGeometry(.8*s,.9*s,.45*s,20), zinc, 0,.22*s,0); add(new THREE.BoxGeometry(1.1*s,.1*s,.18*s), blk, 0,.47*s,0); add(new THREE.BoxGeometry(.18*s,.1*s,1.1*s), blk, 0,.47*s,0); add(new THREE.CylinderGeometry(.35*s,.35*s,2.6*s,10), zinc, 0,-1.3*s,0); }
+        else if(kind==='nut'){ add(new THREE.CylinderGeometry(1.1*s,1.1*s,1.1*s,6), blk, 0,.55*s,0); add(new THREE.CylinderGeometry(.55*s,.55*s,.2*s,16), M(0x555a62,.8,.4), 0,1.15*s,0); add(new THREE.CylinderGeometry(.4*s,.4*s,3*s,10), zinc, 0,-1.5*s,0); }
+        else if(kind==='sensor'){ add(new THREE.CylinderGeometry(1.5*s,1.5*s,.5*s,24), blk, 0,.25*s,0); add(new THREE.TorusGeometry(1.5*s,.2*s,8,24), zinc, 0,.5*s,0).rotation.x = Math.PI/2; add(new THREE.CylinderGeometry(.6*s,.6*s,.1*s,16), M(0x2f3a46,.3,.3), 0,.55*s,0); }
+        else if(kind==='badge'){ add(new THREE.BoxGeometry(3.4*s,.45*s,1.9*s), zinc, 0,.22*s,0); add(new THREE.BoxGeometry(2.4*s,.1*s,1.1*s), blk, 0,.47*s,0); }
+        else if(kind==='jet'){ add(new THREE.CylinderGeometry(.9*s,1.1*s,.7*s,16), blk, 0,.35*s,0); add(new THREE.SphereGeometry(.55*s,12,8), M(0x9aa3ad,.6,.3), 0,.75*s,0); }
+        else if(kind==='lamp'){ add(new THREE.CylinderGeometry(1.7*s,1.7*s,.45*s,24), own(new THREE.MeshStandardMaterial({color:0xff9a1a, emissive:0x6a3300, roughness:.3})), 0,.22*s,0); add(new THREE.TorusGeometry(1.7*s,.15*s,8,24), zinc, 0,.45*s,0).rotation.x = Math.PI/2; }
+        else if(kind==='clip'){ add(new THREE.CylinderGeometry(1.25*s,1.25*s,.28*s,24), pla, 0,.14*s,0); add(new THREE.CylinderGeometry(.5*s,.5*s,.45*s,14), M(0xbdb7a4,0,.8), 0,.45*s,0); add(new THREE.CylinderGeometry(.35*s,.55*s,2.4*s,10), pla, 0,-1.2*s,0); }
+        else { add(new THREE.BoxGeometry(2.6*s,1.3*s,1.7*s), blk, 0,.65*s,0); add(new THREE.BoxGeometry(1.3*s,.45*s,.9*s), M(0xff8a1a,0,.6), 0,1.5*s,0); add(new THREE.CylinderGeometry(.28*s,.28*s,3*s,8), blk, 0,.7*s,2.3*s).rotation.x = Math.PI/2; }
+        let ring = null;
+        if(sp.ring!==false){ ring = new THREE.Mesh(own(new THREE.TorusGeometry(1.9*s,.14*s,8,36)), own(new THREE.MeshBasicMaterial({color:0xffd60a, transparent:true, opacity:.95, depthTest:false}))); ring.rotation.x = Math.PI/2; ring.position.y = .4*s; ring.renderOrder = 20; outer.add(ring); }
+        outer.position.copy(sp.point); outer.quaternion.setFromUnitVectors(V(0,1,0), ax); scene.add(outer); draw();
+        const F = {obj:outer, point:sp.point.toArray(), axis:ax.toArray(), kind, size:s,
+          turn(r){ inner.rotation.y = r; draw(); }, lift(d){ inner.position.y = d; draw(); },
+          ring(c, on){ if(ring){ ring.visible = on!==false; if(c) ring.material.color.set(c); draw(); } },
+          remove(){ scene.remove(outer); draw(); } };
+        cleanups.push(()=>{ scene.remove(outer); }); return F; };
       const refit = k=>{ const f2 = Math.max(ext.v*1.12/t, ext.u*1.12/(t*aspect))*(k||o.zoom||1), dn = camera.position.clone().sub(controls.target).normalize();
         controls.target.copy(center); camera.position.copy(center).addScaledVector(dn, Math.max(.8,f2)); controls.update(); draw(); };
       const api2 = {refit, 
         frame:{center, dir, u:U, v:W, ext, size},
         canvas,
-        pick(e){ ray.setFromCamera(ndc(e), camera); return hitInfo(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4))); },
+        pick(e){ if(api2.extra){ const x = api2.extra(e); if(x) return x; } ray.setFromCamera(ndc(e), camera); return hitInfo(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4))); },
         surface(a, b){   // punto della superficie a (a,b) metri dal centro lungo i due assi del pezzo
           const o2 = center.clone().addScaledVector(U,a).addScaledVector(W,b).addScaledVector(dir,3);
           ray.set(o2, dir.clone().negate()); return hitInfo(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4)));
@@ -1111,6 +1141,52 @@
             fill(){ for(let i=0;i<N*N;i++) if(mask[i]) data[i*4] = 255; bub.length = 0; paintG(); touch(); }
           };
           return F; },
+
+        /* ---- smontaggio: pezzo attaccato all'auto, viti vere, vicini trasparenti, distacco finale ---- */
+        project(p){ const v = vv(p).clone().project(camera), r = canvas.getBoundingClientRect(); return {x:r.left+(v.x*.5+.5)*r.width, y:r.top+(-v.y*.5+.5)*r.height, behind:v.z>1}; },
+        eye(){ return camera.position.toArray(); },
+        box(id){ const b = boxes[id]; return b && !b.isEmpty() ? {min:b.min.toArray(), max:b.max.toArray()} : null; },
+        az(){ const off = camera.position.clone().sub(controls.target); return Math.atan2(off.x, off.z); },
+        verts(){   // campione dei vertici del pezzo (dentro i tagli): punti e normali in coordinate mondo
+          if(vtx) return vtx;
+          let tot = 0; meshesW.forEach(m=>{ tot += m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count; });
+          const st = Math.max(1, Math.floor(tot/60000)), P = [], N = [], a = V(), n = V(), nm = new THREE.Matrix3();
+          meshesW.forEach(m=>{ m.updateWorldMatrix(true,false); nm.getNormalMatrix(m.matrixWorld); const g = m.geometry, pa = g.attributes.position, na = g.attributes.normal, ix = g.index, cnt = ix ? ix.count : pa.count;
+            for(let i=0;i<cnt;i+=st){ const vi = ix ? ix.getX(i) : i; a.fromBufferAttribute(pa, vi).applyMatrix4(m.matrixWorld);
+              if(clipPl.some(pl=>pl.distanceToPoint(a)<-1e-4)) continue;
+              if(na) n.fromBufferAttribute(na, vi).applyMatrix3(nm).normalize(); else n.set(0,0,0);
+              P.push(a.x,a.y,a.z); N.push(n.x,n.y,n.z); } });
+          vtx = {P:new Float32Array(P), N:new Float32Array(N), n:P.length/3}; return vtx; },
+        bounds(){   // ingombro del pezzo senza gli spuntoni: dal 1% al 99% dei vertici
+          if(bnd) return bnd; const D = api2.verts(), lo = V(), hi = V();
+          ['x','y','z'].forEach((k,ax)=>{ const arr = []; for(let i=0;i<D.n;i++) arr.push(D.P[i*3+ax]); arr.sort((p,q)=>p-q); lo[k] = arr[Math.floor(arr.length*.01)]||0; hi[k] = arr[Math.floor(arr.length*.99)]||0; });
+          bnd = {min:lo.toArray(), max:hi.toArray()}; return bnd; },
+        near(P, pref){   // punto del pezzo più vicino a P (se pref: preferisce facce rivolte in quella direzione)
+          P = vv(P); pref = pref && vv(pref); const D = api2.verts(); let best = -1, bd = 1e9;
+          for(let pass=0; pass<2 && best<0; pass++) for(let i=0;i<D.n;i++){
+            if(pass===0 && pref && (D.N[i*3]*pref.x+D.N[i*3+1]*pref.y+D.N[i*3+2]*pref.z) < -.1) continue;
+            const dx = D.P[i*3]-P.x, dy = D.P[i*3+1]-P.y, dz = D.P[i*3+2]-P.z, d = dx*dx+dy*dy+dz*dz; if(d<bd){ bd = d; best = i; } }
+          if(best<0) return null; return {point:[D.P[best*3],D.P[best*3+1],D.P[best*3+2]], normal:[D.N[best*3],D.N[best*3+1],D.N[best*3+2]]}; },
+        clip(on){ clipMats.forEach(mt=>{ mt.clippingPlanes = on ? clipPl : null; mt.needsUpdate = true; }); draw(); },
+        ghost(on){   // le parti vicine diventano trasparenti: si vedono viti e attacchi sui bordi del pezzo; il pezzo si taglia netto
+          if(o.context) clipMats.forEach(mt=>{ mt.clippingPlanes = on ? clipPl : null; mt.needsUpdate = true; });
+          if(on && !ghosted.length){
+            for(const id in parts){ if(keep.has(id) || !parts[id].visible) continue; parts[id].children.forEach(m=>{ if(!m.isMesh) return; const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; } mt.customProgramCacheKey = ()=>'ghost1';
+              mt.transparent = true; mt.opacity = .13; mt.depthWrite = false; if('transmission' in mt) mt.transmission = 0; ghosted.push([m, m.material]); m.material = mt; }); }
+          } else if(!on){ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); }
+          draw(); },
+        view(dirv, dist, tgt, ms){   // porta la camera a guardare il punto tgt da una direzione
+          const to = (tgt ? vv(tgt) : controls.target).clone(), d = vv(dirv).clone().normalize(), from = camera.position.clone(), t0 = controls.target.clone(), end = to.clone().addScaledVector(d, dist), st = performance.now(), T = ms==null ? 500 : ms;
+          return new Promise(res=>{ const step = ()=>{ const k = T<=0 ? 1 : Math.min(1, (performance.now()-st)/T), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
+            controls.target.lerpVectors(t0, to, e); camera.position.lerpVectors(from, end, e); controls.update(); draw(); if(k<1 && working) setTimeout(step, 16); else res(); }; step(); }); },
+        bolt(spec){ return mkFastener({kind:spec.kind, size:spec.size, ring:spec.ring, point:vv(spec.point), axis:vv(spec.axis)}); },
+        shot(w, h){ renderer.render(scene, camera); const c2 = document.createElement('canvas'); c2.width = w||320; c2.height = h||180; const x = c2.getContext('2d'); x.drawImage(canvas, 0, 0, c2.width, c2.height); try{ return c2.toDataURL('image/jpeg', .72); }catch(_){ return ''; } },
+        detach(off, ms, rot){   // il pezzo si stacca e si sposta di off (vettore mondo)
+          off = vv(off); const T = ms||1500, st = performance.now(), base = clipPl.map(p=>p.constant), ids = [...keep];
+          return new Promise(res=>{ const step = ()=>{ const k = Math.min(1, (performance.now()-st)/T), e = k<.5 ? 4*k*k*k : 1-Math.pow(-2*k+2,3)/2;
+            ids.forEach(id=>{ if(parts[id]){ parts[id].position.copy(off).multiplyScalar(e); parts[id].rotation.set(0,0,0); } });
+            clipPl.forEach((p,i)=>{ p.constant = base[i] - p.normal.dot(off)*e; }); draw(); if(k<1 && working) setTimeout(step, 16); else res(); };
+            cleanups.push(()=>{ ids.forEach(id=>{ if(parts[id]) parts[id].position.set(0,0,0); }); clipPl.forEach((p,i)=>{ p.constant = base[i]; }); }); step(); }); },
         redraw: draw,
         exit(){ working && working.exit(); }
       };

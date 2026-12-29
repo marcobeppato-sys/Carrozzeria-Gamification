@@ -1,0 +1,46 @@
+/* ===== Smontaggio reale: palco, sacchetti, viti sciolte, foto ===== */
+.sm-ui{position:absolute; inset:0; z-index:6; pointer-events:none; overflow:hidden}
+.sm-ui > *{pointer-events:auto}
+.sm-tool{position:absolute; left:50%; top:52px; transform:translateX(-50%); display:flex; gap:6px; align-items:center; padding:6px 12px; border-radius:999px; background:#101722e6; border:1px solid #ff9a5288; color:#ffd9b8; font-size:12.5px; font-weight:800; letter-spacing:.03em; max-width:60%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; pointer-events:none!important}
+.sm-note{position:absolute; left:50%; top:90px; transform:translateX(-50%) translateY(-6px); max-width:min(78%,520px); padding:8px 14px; border-radius:12px; background:#101722f2; border:1px solid #5b6b8c; color:#fff; font-size:13px; font-weight:700; text-align:center; opacity:0; transition:opacity .2s, transform .2s; pointer-events:none}
+.sm-note.on{opacity:1; transform:translateX(-50%)}
+.sm-note.bad{border-color:#ff453a; background:#3a1512f2}
+/* sacchetti */
+.sm-bags{position:absolute; left:8px; bottom:6px; display:flex; gap:8px; align-items:flex-end; max-width:calc(100% - 16px); flex-wrap:nowrap}
+.sm-bag{position:relative; width:78px; text-align:center; padding:2px 2px 4px; border-radius:12px; background:#0c1220cc; border:1px solid #33405e; transition:transform .15s, border-color .15s}
+.sm-bag svg{display:block; margin:0 auto; height:46px; width:auto}
+.sm-bag b{display:block; font-size:9.5px; line-height:1.1; font-weight:800; color:#e8edf7; letter-spacing:.02em; min-height:21px; padding:0 2px}
+.sm-bag i{position:absolute; right:4px; top:3px; font-style:normal; font-size:10px; font-weight:900; background:#1b2338; border:1px solid #4a5a82; border-radius:999px; padding:0 5px; color:#cfe0ff}
+.sm-bag.full{border-color:#34c759}
+.sm-bag.full i{background:#1d4a2b; border-color:#34c759; color:#c8ffd9}
+.sm-bag.pulse{transform:scale(1.12); border-color:#34c759}
+/* viti sciolte */
+.sm-chip{position:absolute; width:56px; margin:-26px 0 0 -28px; padding:3px 2px 2px; border-radius:12px; background:#1b2338f2; border:2px solid #ffd60a; text-align:center; touch-action:none; cursor:grab; box-shadow:0 3px 10px #0008; transition:left .35s, top .35s, transform .3s, opacity .35s; animation:smpop .35s ease-out}
+.sm-chip svg{display:block; margin:0 auto}
+.sm-chip small{display:block; font-size:8.5px; line-height:1.05; font-weight:800; color:#ffe9a8}
+.sm-chip.drag{transition:none; transform:scale(1.15); z-index:9; cursor:grabbing}
+.sm-chip.in{transform:scale(.2); opacity:0}
+.sm-chip.back{border-color:#ff453a}
+@keyframes smpop{0%{transform:translateY(-14px) scale(.6); opacity:0}100%{transform:none; opacity:1}}
+/* pulsante a pressione prolungata */
+.sm-hold{position:absolute; left:50%; bottom:14px; transform:translateX(-50%); min-width:240px; height:48px; border-radius:14px; border:2px solid #ff7a1a; background:#2a1a0e; color:#fff; font:inherit; font-weight:900; font-size:15px; letter-spacing:.03em; overflow:hidden; touch-action:none}
+.sm-hold i{position:absolute; left:0; top:0; bottom:0; width:0; background:linear-gradient(90deg,#ff7a1a,#ffb347)}
+.sm-hold span{position:relative}
+.sm-hold.ok{border-color:#34c759}
+.sm-hold.ok i{background:#34c759}
+/* foto: come lo screenshot di un telefono, poi se ne va */
+.sm-cam{position:absolute; right:14px; top:50%; transform:translateY(-50%); width:74px; height:74px; border-radius:50%; border:3px solid #fff; background:#e5352b; color:#fff; font-size:30px; line-height:1; display:grid; place-items:center; box-shadow:0 4px 14px #000a}
+.sm-cam small{font-size:10px; font-weight:900; letter-spacing:.05em; margin-top:-8px}
+.sm-cam:active{transform:translateY(-50%) scale(.94)}
+.sm-cam:disabled{opacity:.4}
+.sm-shots{position:absolute; left:10px; bottom:10px; display:flex; flex-direction:column; gap:8px; pointer-events:none}
+.sm-shot{position:relative; width:150px; padding:4px; border-radius:12px; background:#f4f6fa; box-shadow:0 6px 18px #000a; transform:translateX(-190px); opacity:0; transition:transform .4s cubic-bezier(.2,.9,.3,1), opacity .35s}
+.sm-shot.in{transform:none; opacity:1}
+.sm-shot.out{transform:translateX(-190px); opacity:0; transition:transform .5s ease-in, opacity .5s}
+.sm-shot img{display:block; width:100%; border-radius:8px}
+.sm-shot b{position:absolute; left:8px; bottom:7px; font-size:10px; color:#fff; background:#000a; border-radius:999px; padding:1px 7px}
+.sm-flash{position:absolute; inset:0; background:#fff; opacity:.85; pointer-events:none; animation:smflash .25s ease-out forwards}
+@keyframes smflash{to{opacity:0}}
+
+/* etichette dei piccoli elementi da bordare (mascheratura) */
+.mk-lab{position:absolute; transform:translateX(-50%); padding:2px 8px; border-radius:999px; background:#101722e6; border:1px solid #ffd60a; color:#ffe9a8; font-size:11px; font-weight:800; white-space:nowrap; pointer-events:none}

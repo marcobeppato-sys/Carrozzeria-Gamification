@@ -11,95 +11,185 @@
     giornale:['giornale','🗞️','Giornale','Inchiostro e polvere']};
   const COL = {nastro:'#cdb27a', carta:'#f6f3ec', fine:'#7fd66a', largo:'#e8a24a', foam:'#4f8fe0'};
   const WHY = 'Per mascherare servono nastro e carta da mascheratura: il nastro da imballo e il giornale lasciano colla e inchiostro.';
-  /* zone in coordinate normalizzate 0..1 sul pezzo reale (t = lungo, s = in alto) */
-  const EDGE = (t,s)=>t<.09 || t>.91 || s<.1 || s>.9;
-  const TOPB = (t,s)=>s>.58 && s<=.9 && t>=.09 && t<=.91;
-  const BOTB = (t,s)=>s<.42 && s>=.1 && t>=.09 && t<=.91;
+  const EDGE0 = 0;
+
+  /* ---------- il nastro si fa scorrere col dito lungo il percorso: troppo veloce e si strappa ---------- */
+  const LIMIT = {fine:.9, nastro:1.25, largo:1.4, foam:1.1, carta:1.3};   // m/s sul pezzo
+  const WIDTH = {fine:.016, nastro:.03, largo:.05, foam:.03, carta:.085};
+  const PEEL_LIMIT = .95;
+  const rect = (t0,s0,t1,s1)=>[[t0,s0],[t1,s0],[t1,s1],[t0,s1],[t0,s0]];
+  const line = (t0,s0,t1,s1)=>[[t0,s0],[t1,s1]];
+  const curve = (p0,c,p1)=>{ const o = []; for(let k=0;k<=8;k++){ const u = k/8; o.push([(1-u)*(1-u)*p0[0]+2*u*(1-u)*c[0]+u*u*p1[0], (1-u)*(1-u)*p0[1]+2*u*(1-u)*c[1]+u*u*p1[1]]); } return o; };
+  const PATH = {
+    edges:()=>[line(.2,.93,.8,.93), line(.94,.8,.94,.2), line(.8,.07,.2,.07), line(.06,.2,.06,.8)],
+    curves:()=>[curve([.06,.8],[.06,.93],[.2,.93]), curve([.8,.93],[.94,.93],[.94,.8]), curve([.94,.2],[.94,.07],[.8,.07]), curve([.2,.07],[.06,.07],[.06,.2])],
+    gaps:()=>[line(.12,.25,.12,.75), line(.88,.25,.88,.75)],
+    paper:()=>[line(.2,.82,.8,.82), line(.8,.18,.2,.18)],
+    fix:()=>[line(.2,.9,.8,.9), line(.8,.1,.2,.1)],
+    near:()=>[line(.2,.7,.8,.7)], low:()=>[line(.8,.3,.2,.3)]
+  };
+  /* piccoli elementi da bordare: la maniglia è quella vera, gli altri sono oggetti messi nei punti dove stanno */
+  const ELEMS = {
+    door:[{k:'jet', n:'Serratura', t:.42, s:.52, r:.022}], rdoor:[{k:'jet', n:'Serratura', t:.42, s:.52, r:.022}],
+    fender:[{k:'lamp', n:'Indicatore laterale', t:.5, s:.55, r:.035}, {k:'badge', n:'Logo', t:.72, s:.72, r:.04}],
+    rear:[{k:'badge', n:'Sportello carburante', t:.5, s:.65, r:.07}, {k:'badge', n:'Logo', t:.78, s:.5, r:.04}],
+    hood:[{k:'jet', n:'Ugello lavavetri', t:.3, s:.5, r:.025}, {k:'jet', n:'Ugello lavavetri', t:.7, s:.5, r:.025}, {k:'badge', n:'Logo', t:.5, s:.85, r:.05}],
+    roof:[{k:'badge', n:'Base antenna', t:.5, s:.12, r:.05}],
+    bumperF:[{k:'sensor', n:'Sensore', t:.3, s:.42, r:.03}, {k:'sensor', n:'Sensore', t:.43, s:.42, r:.03}, {k:'sensor', n:'Sensore', t:.57, s:.42, r:.03}, {k:'sensor', n:'Sensore', t:.7, s:.42, r:.03}, {k:'lamp', n:'Fendinebbia', t:.12, s:.3, r:.04}, {k:'lamp', n:'Fendinebbia', t:.88, s:.3, r:.04}],
+    bumperR:[{k:'sensor', n:'Sensore', t:.3, s:.42, r:.03}, {k:'sensor', n:'Sensore', t:.43, s:.42, r:.03}, {k:'sensor', n:'Sensore', t:.57, s:.42, r:.03}, {k:'sensor', n:'Sensore', t:.7, s:.42, r:.03}, {k:'badge', n:'Portatarga', t:.5, s:.2, r:.07}]
+  };
+  const loop = (ca, cb, ha, hb)=>{ const o = []; for(let k=0;k<=24;k++){ const an = k/24*Math.PI*2, e = 5, c = Math.cos(an), sn = Math.sin(an); o.push([ca+ha*Math.sign(c)*Math.pow(Math.abs(c),2/e), cb+hb*Math.sign(sn)*Math.pow(Math.abs(sn),2/e)]); } return o; };   // rettangolo smussato
 
   G2.playMasking = function(cx, part, lvInfo, hooks){
-    const {CLIP} = cx, lvl = (hooks && hooks.lvl) | 0, part0 = part.replace(/_l$/,'');
-    const placed = [];   // [{L, i, p}] tutto ciò che è stato applicato, per poterlo togliere alla fine
+    const {CLIP} = cx, lvl = (hooks && hooks.lvl) | 0, part0 = part.replace(/_l$/,''), left = /_l$/.test(part);
+    window.__dbgOn = /[?&](facile|wtest)\b/.test(location.search);
+    const strips = [];   // ogni nastro posato: {items:[{L,i,p}], off:false}
+    const tool = k=>TOOLS[k];
 
-    const maskStep = (name, tip, zone, okTools, what, opt)=>({name, tip, layout:'full', enter(S){
+    /* nastro che scorre: path = lista di percorsi in coordinate (t,s) 0..1 sul pezzo; elems = piccoli elementi da bordare */
+    const maskStep = (name, tip, paths, okTools, what, opt)=>({name, tip, layout:'full', enter(S){
       opt = opt||{}; const TL = (opt.tools||['nastro','carta','imballo']).map(k=>TOOLS[k]), WY = opt.why||{};
-      const w = S.w, ext = w.frame.ext; let cur = null;
-      S.html('<h3>Cosa usi?</h3><div class="det-tools">'+TL.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">Scegli lo strumento, poi passalo sulla fascia gialla tenendo premuto.</p><p class="gm-fb"></p>');
+      const w = S.w, ext = w.frame.ext, fr = w.frame; let cur = null, alive = true;
+      S.html('<h3>Cosa usi?</h3><div class="det-tools">'+TL.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">Scegli il nastro, poi <b>tieni premuto</b> sul <b>punto verde</b> e fallo scorrere piano lungo la linea gialla. Se vai troppo veloce il nastro si strappa: riprendi da dove si è rotto.</p><p class="gm-fb"></p>');
       S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ cur = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
-        const f = S.panel.querySelector('.gm-fb'); if(okTools.includes(cur)){ f.className = 'gm-fb ok'; f.textContent = 'Strumento giusto. Passalo sulla fascia gialla.'; } else { const m = WY[cur]||WHY; S.mistake(m); f.className = 'gm-fb bad'; f.textContent = m; } });
-      const guide = w.dots(2200, '#ffd60a', LAB.state.mode==='verifica' ? .001 : .034), tapeL = w.dots(2400, COL.nastro, .05), fineL = w.dots(2400, COL.fine, .04), largoL = w.dots(2400, COL.largo, .06), foamL = w.dots(2400, COL.foam, .05), paperL = w.dots(2400, COL.carta, .055), warn = w.dots(500, '#ff3b30', .035);
-      const inZ = [], out = []; const st = .03, pts = [];
-      for(let a=-ext.u; a<=ext.u; a+=st) for(let b=-ext.v; b<=ext.v; b+=st){ const sp = w.surface(a, b); if(sp) pts.push({a, b, sp}); }
-      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; pts.forEach(q=>{ a0 = Math.min(a0,q.a); a1 = Math.max(a1,q.a); b0 = Math.min(b0,q.b); b1 = Math.max(b1,q.b); });
-      pts.forEach(({a,b,sp})=>{ const t = (a-a0)/((a1-a0)||1), sN = (b-b0)/((b1-b0)||1);
-        if(zone(t,sN)){ const g = guide.add(sp.point, sp.normal, .75), tp = tapeL.add(sp.point, sp.normal, 0), q = paperL.add(sp.point, sp.normal, 0), tf = fineL.add(sp.point, sp.normal, 0), tl = largoL.add(sp.point, sp.normal, 0), tm = foamL.add(sp.point, sp.normal, 0); if(g>=0 && tp>=0 && q>=0) inZ.push({p:sp.point, n:sp.normal, g, t:tp, q, f:tf, l:tl, m:tm, done:false}); }
-        else if(((a/st)|0)%2===0 && ((b/st)|0)%2===0) out.push({p:sp.point, n:sp.normal, hit:false}); });
-      const total = inZ.length || 1; let covered = 0, over = 0, fin = false, lastW = 0, last = null;
-      S.setMove(h=>{
-        if(last && last.distanceTo(h.point) < .006) return; last = h.point;
-        if(!cur){ const n = performance.now(); if(n-lastW>1500){ lastW = n; LAB.errFlash('Scegli prima lo strumento nel pannello (🧰 Pannello).'); } return; }
-        const ok = okTools.includes(cur);
-        if(!ok){ const n = performance.now(); if(n-lastW>1800){ lastW = n; S.mistake(WY[cur]||WHY); } return; }
-        const R = .05, L = ({carta:paperL, fine:fineL, largo:largoL, foam:foamL})[cur]||tapeL, key = ({carta:'q', fine:'f', largo:'l', foam:'m'})[cur]||'t';
-        for(const g of inZ){ if(g.done || g.p.distanceTo(h.point)>R) continue; g.done = true; covered++; guide.setAlpha(g.g, 0); L.setAlpha(g[key], .96); placed.push({L, i:g[key]}); }
-        for(const o of out){ if(o.hit || o.p.distanceTo(h.point)>R) continue; o.hit = true; over++; warn.add(o.p, o.n, .9, '#ff3b30'); }
-        if(over>=14){ over = 0; S.mistake('Hai coperto anche la zona da verniciare: il nastro va solo sulla fascia gialla.'); }
+        const f = S.panel.querySelector('.gm-fb'); if(okTools.includes(cur)){ f.className = 'gm-fb ok'; f.textContent = 'Strumento giusto. Fallo scorrere sulla linea gialla.'; setTimeout(()=>S.closePanel && S.closePanel(), 500); } else { const m = WY[cur]||WHY; S.mistake(m); f.className = 'gm-fb bad'; f.textContent = m; } });
+      /* griglia della superficie, per agganciare i percorsi al pezzo */
+      const grid = [], st = .03;
+      for(let a=-ext.u; a<=ext.u; a+=st) for(let b=-ext.v; b<=ext.v; b+=st){ const sp = w.surface(a, b); if(sp) grid.push({a, b, sp}); }
+      let a0 = 1e9, a1 = -1e9, b0 = 1e9, b1 = -1e9; grid.forEach(q=>{ a0 = Math.min(a0,q.a); a1 = Math.max(a1,q.a); b0 = Math.min(b0,q.b); b1 = Math.max(b1,q.b); });
+      const ab = (p)=>{ const dx = p.x-fr.center.x, dy = p.y-fr.center.y, dz = p.z-fr.center.z; return [dx*fr.u.x+dy*fr.u.y+dz*fr.u.z, dx*fr.v.x+dy*fr.v.y+dz*fr.v.z]; };
+      const surfAt = (a,b)=>{ const sp = w.surface(a,b); if(sp) return sp; let best = null, bd = 1e9; grid.forEach(q=>{ const d = (q.a-a)*(q.a-a)+(q.b-b)*(q.b-b); if(d<bd){ bd = d; best = q.sp; } }); return best; };
+      const NA = t=>a0+t*(a1-a0), NB = s=>b0+s*(b1-b0);
+      /* elementi da bordare: oggetti visibili sul pezzo e contorno da seguire */
+      let polys = paths ? paths() : [];
+      const extra = [], labels = [];
+      if(opt.elems){
+        const list = ELEMS[part0] || [];
+        const hb = w.box && (part0==='door' ? w.box('handle'+(left?'_l':'')) : part0==='rdoor' ? w.box('rhandle'+(left?'_l':'')) : null);
+        if(hb){ let am = 1e9, aM = -1e9, bm = 1e9, bM = -1e9; for(const x of [hb.min[0],hb.max[0]]) for(const y of [hb.min[1],hb.max[1]]) for(const z of [hb.min[2],hb.max[2]]){ const [aa,bb] = ab({x,y,z}); am = Math.min(am,aa); aM = Math.max(aM,aa); bm = Math.min(bm,bb); bM = Math.max(bM,bb); }
+          const ha = (aM-am)/2+.03, hbb = Math.min((bM-bm)/2+.03, .09), ca = Math.min(a1-ha-.02, Math.max(a0+ha+.02, (am+aM)/2)), cb = Math.min(b1-hbb-.02, Math.max(b0+hbb+.02, (bm+bM)/2)); polys.push({abLoop:loop(ca, cb, ha, hbb), name:'Maniglia', ca, cb}); }
+        list.forEach(e=>{ if((e.n==='Serratura') && !hb) return; const a = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').ca + .0) : NA(e.t), b = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').cb - .13) : NB(e.s);
+          const sp = surfAt(a, b); if(!sp) return; const q = ab(sp.point);
+          extra.push(w.bolt({kind:e.k, point:[sp.point.x+sp.normal.x*.004, sp.point.y+sp.normal.y*.004, sp.point.z+sp.normal.z*.004], axis:[sp.normal.x, sp.normal.y, sp.normal.z], size:e.r/1.5, ring:false}));
+          polys.push({abLoop:loop(q[0], q[1], e.r+.03, e.r+.03), name:e.n, ca:q[0], cb:q[1], p:sp.point}); });
+      }
+      /* campioni del percorso */
+      const samples = [], stripsDef = [];
+      polys.forEach(pl=>{
+        const pts = pl.abLoop ? pl.abLoop : pl.map(p=>[NA(p[0]), NB(p[1])]), seq = [];
+        for(let k=0;k<pts.length-1;k++){ const A = pts[k], B2 = pts[k+1], L = Math.hypot(B2[0]-A[0], B2[1]-A[1]), n = Math.max(1, Math.ceil(L/.012)); for(let m=0;m<n;m++){ const u = m/n, sp = surfAt(A[0]+(B2[0]-A[0])*u, A[1]+(B2[1]-A[1])*u); if(!sp) continue; const prev = seq[seq.length-1]; if(prev && prev.p.distanceTo(sp.point)<.004) continue; seq.push({p:sp.point, n:sp.normal}); } }
+        if(seq.length>1){ stripsDef.push(seq); seq.forEach(s=>samples.push({p:s.p, n:s.n, cov:false, g:-1})); }
+      });
+      const guide = w.dots(Math.max(300, samples.length*2+60), '#ffd60a', .017), warn = w.dots(900, '#ff3b30', .035), starts = w.dots(60, '#34c759', .06);
+      samples.forEach(s=>{ s.g = guide.add(s.p, s.n, LAB.state.mode==='verifica' ? .0 : .9); });
+      { let o = 0; stripsDef.forEach(seq=>{ const f = samples[o], l = samples[o+seq.length-1]; starts.add(f.p, f.n, .95); if(!(seq[0].p.distanceTo(seq[seq.length-1].p)<.05)) starts.add(l.p, l.n, .55, '#8fe3a3'); o += seq.length; }); }
+      /* etichette dei piccoli elementi */
+      const ui = document.createElement('div'); ui.className = 'sm-ui'; (w.canvas.closest('.gm-stage')||document.body).appendChild(ui);
+      if(opt.elems){ polys.filter(p=>p.name).forEach(p=>{ const d = document.createElement('div'); d.className = 'mk-lab'; d.textContent = p.name; ui.appendChild(d); labels.push({d, p}); });
+        const place = ()=>{ if(!alive) return; const stg = ui.getBoundingClientRect(); labels.forEach(l=>{ const P = l.p.p || (()=>{ const sp = surfAt(l.p.ca, l.p.cb); return sp ? sp.point : null; })(); if(!P){ l.d.style.display = 'none'; return; } const q = w.project([P.x,P.y,P.z]); l.d.style.left = (q.x-stg.left)+'px'; l.d.style.top = (q.y-stg.top-30)+'px'; l.d.style.display = q.behind ? 'none' : ''; }); setTimeout(place, 120); };
+        place(); }
+      const cells = new Map(), key = (x,y,z)=>Math.floor(x/.05)+','+Math.floor(y/.05)+','+Math.floor(z/.05);
+      samples.forEach((s,i)=>{ const k = key(s.p.x,s.p.y,s.p.z); (cells.get(k)||cells.set(k,[]).get(k)).push(i); });
+      const nearIdx = (p, R)=>{ const out = [], cx0 = Math.floor(p.x/.05), cy0 = Math.floor(p.y/.05), cz0 = Math.floor(p.z/.05);
+        for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) for(let k=-1;k<=1;k++){ const c = cells.get((cx0+i)+','+(cy0+j)+','+(cz0+k)); if(c) c.forEach(ix=>{ if(samples[ix].p.distanceTo(p)<R) out.push(ix); }); } return out; };
+      const total = samples.length || 1; let covered = 0, over = 0, fin = false, lastW = 0, last = null, strip = null, broken = null, fast = 0, torn = 0; const layers = {};
+      const layerOf = k=>layers[k] || (layers[k] = w.dots(7000, COL[k]||COL.nastro, WIDTH[k]||.03));
+      const say = (t, cls)=>{ const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb '+(cls||''); f.textContent = t; } };
+      const lay = (p, key)=>{ const sp = w.surface.apply(null, ab(p)) || null; const q = sp || {point:p, normal:{x:0,y:1,z:0}}; const L = layerOf(key), i = L.add(q.point, q.normal, .96); if(i>=0 && strip) strip.items.push({L, i, p:q.point.clone ? q.point.clone() : q.point});
+        const near = nearIdx(q.point, .045); if(near.length){ near.forEach(ix=>{ const s = samples[ix]; if(!s.cov){ s.cov = true; covered++; guide.setAlpha(s.g, 0); } }); } else { over++; warn.add(q.point, q.normal, .85, '#ff3b30'); } };
+      const tear = (p)=>{ broken = {p:p.clone()}; torn++; S.mistake('Nastro strappato: vai più piano. Premi sul punto rosso e riprendi da dove si è rotto.');
+        const sp = w.surface.apply(null, ab(p)); if(sp){ broken.m = warn.add(sp.point, sp.normal, 1, '#ff3b30'); for(let k=0;k<9;k++){ const a = Math.random()*6.28, rr = .01+Math.random()*.02, s2 = w.surface.apply(null, [ab(p)[0]+Math.cos(a)*rr, ab(p)[1]+Math.sin(a)*rr]); if(s2) warn.add(s2.point, s2.normal, .9, '#ff7a6b'); } }
+        say('Nastro strappato! Premi sul punto rosso e riprendi da lì.', 'bad'); };
+      S.setMove((h,e)=>{
+        const now = performance.now(), dn = !e || e.type==='pointerdown';
+        if(!cur){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima il nastro nel pannello (🧰 Pannello).'); S.panelOpen && S.panelOpen(); } return; }
+        if(!okTools.includes(cur)){ if(now-lastW>1800){ lastW = now; S.mistake(WY[cur]||WHY); } return; }
+        const key2 = cur;
+        if(broken){ if(dn && broken.p.distanceTo(h.point)<.1){ if(broken.m!=null) warn.setAlpha(broken.m, 0); broken = null; last = null; fast = 0; say('Riprendi: fai scorrere piano il nastro.', 'ok'); } else return; }
+        if(dn || !last){ last = {p:h.point.clone(), t:now}; strip = {items:[], off:false}; strips.push(strip); lay(h.point, key2); return; }
+        const d = last.p.distanceTo(h.point), dt = now-last.t; if(d<.004) return; if(dt<=0) return;
+        const sp = d/dt*1000, lim = window.__tapeLimit || ((G2.easy&&!window.__hard) ? 99 : LIMIT[cur]||1.2);
+        if(sp>lim){ fast++; if(fast>=2){ tear(last.p); return; } } else fast = 0;
+        const n = Math.ceil(d/.005); for(let k=1;k<=n;k++){ const u = k/n; lay({x:last.p.x+(h.point.x-last.p.x)*u, y:last.p.y+(h.point.y-last.p.y)*u, z:last.p.z+(h.point.z-last.p.z)*u}, key2); }
+        last = {p:h.point.clone(), t:now};
+        if(over>=18){ over = 0; S.mistake('Il nastro è uscito dalla linea gialla: segui il percorso.'); }
         const p = covered/total; S.progress(p);
-        if(p>=.75 && p<.97 && !G2.easy){ const f = S.panel.querySelector('.gm-fb'); if(f && !f.dataset.gap){ f.dataset.gap = 1; f.className = 'gm-fb bad'; f.textContent = 'Chiudi il perimetro: restano dei varchi gialli senza nastro.'; } }
-        if(p>=(G2.easy?.1:.97) && !fin){ fin = true; S.setMove(null); guide.remove(); warn.remove(); const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb ok'; f.textContent = 'Fatto: '+what+' mascherato.'; } setTimeout(()=>S.next(), 700); }
-      }); }});
+        if(p>=.75 && p<.96 && !G2.easy){ const f = S.panel.querySelector('.gm-fb'); if(f && !f.dataset.gap){ f.dataset.gap = 1; f.className = 'gm-fb bad'; f.textContent = 'Segui tutta la linea: restano dei tratti gialli senza nastro.'; } }
+        if(p>=((G2.easy&&!window.__hard)?.1:.96) && !fin){ fin = true; alive = false; S.setMove(null); guide.remove(); warn.remove(); starts.remove(); ui.remove(); extra.forEach(x=>{ try{ x.remove(); }catch(_){} }); const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb ok'; f.textContent = 'Fatto: '+what+' mascherato.'; } setTimeout(()=>S.next(), 700); }
+      });
+      if(window.__dbgOn){ window.__mk = {S, w, samples, strips, stripsDef, get covered(){ return covered; }, total, get torn(){ return torn; }, get broken(){ return broken; }, ab}; }
+      this.leave = ()=>{ alive = false; try{ guide.remove(); warn.remove(); starts.remove(); }catch(_){} ui.remove(); extra.forEach(x=>{ try{ x.remove(); }catch(_){} }); };
+    }});
 
-    const removeStep = {name:'Stacca il nastro', tip:'Dopo la verniciatura, a vernice <b>semiasciutta</b>, si toglie il nastro: <b>piano</b>, con un angolo basso.', layout:'full', enter(S){
-      S.html('<h3>Vernice semiasciutta: togli il nastro</h3><p class="gm-note">Passa il dito piano sul nastro per staccarlo. Se vai troppo veloce strappi il bordo.</p><p class="gm-fb"></p>');
-      const total = placed.length || 1; let gone = 0, last = null, lastT = 0, fast = 0, fin = false;
-      S.setMove(h=>{
-        const now = performance.now(), dt = now-lastT; let sp = 0; if(last && dt>0 && dt<300) sp = last.distanceTo(h.point)/dt*1000; last = h.point; lastT = now;
-        if(sp>1.6){ fast++; if(fast>=6){ fast = 0; S.mistake('Troppo veloce: strappi il bordo della vernice.'); } }
-        for(const it of placed){ if(it.off) continue; if(it.L.pos(it.i).distanceTo(h.point) > .06) continue; it.off = true; gone++; it.L.setAlpha(it.i, 0); }
+    /* ---------- si toglie il nastro: da un'estremità, piano; se strappi si rompe e riprendi da lì ---------- */
+    const removeStep = {name:'Stacca il nastro', tip:'Dopo la verniciatura, a vernice <b>semiasciutta</b>, si toglie il nastro: <b>piano</b>, con un angolo basso, partendo da un\'estremità.', layout:'full', enter(S){
+      S.html('<h3>Vernice semiasciutta: togli il nastro</h3><p class="gm-note">Tieni premuto su un\'<b>estremità del nastro</b> (punto verde) e passa il dito lungo il nastro per staccarlo, <b>piano</b>. Se vai troppo veloce il nastro si strappa: riprendi da dove si è rotto.</p><p class="gm-fb"></p>');
+      const w = S.w, list = strips.filter(s=>s.items.length>1), total = list.reduce((a,s)=>a+s.items.length,0) || 1; let gone = 0, fin = false, act = null, last = null, fast = 0, lastW = 0, torn = 0;
+      list.forEach(s=>{ s.lo = 0; s.hi = s.items.length-1; });
+      const mk = w.dots(400, '#34c759', .06), warn = w.dots(600, '#ff3b30', .04);
+      const sp0 = it=>{ const q = it.L.pos(it.i); return q; };
+      list.forEach(s=>{ s.mL = mk.add(sp0(s.items[0]), {x:0,y:1,z:0}, .95); s.mH = mk.add(sp0(s.items[s.items.length-1]), {x:0,y:1,z:0}, .95); });
+      const say = (t, cls)=>{ const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb '+(cls||''); f.textContent = t; } };
+      const peel = (s, side, idx)=>{ if(side==='lo'){ for(let k=s.lo;k<=idx;k++){ s.items[k].L.setAlpha(s.items[k].i, 0); gone++; } s.lo = idx+1; } else { for(let k=s.hi;k>=idx;k--){ s.items[k].L.setAlpha(s.items[k].i, 0); gone++; } s.hi = idx-1; } };
+      S.setMove((h,e)=>{
+        const now = performance.now(), dn = !e || e.type==='pointerdown'; window.__lastH = {p:[h.point.x,h.point.y,h.point.z], dn};
+        if(act && act.torn){ const s = act.s, fr = act.side==='lo' ? s.items[s.lo] : s.items[s.hi]; if(dn && fr && sp0(fr).distanceTo(h.point)<.1){ act.torn = false; if(act.mm!=null) warn.setAlpha(act.mm, 0); last = null; fast = 0; say('Riprendi: stacca piano.', 'ok'); } else return; }
+        const lim = window.__tapeLimit ? window.__tapeLimit*.8 : ((G2.easy&&!window.__hard) ? 99 : PEEL_LIMIT);
+        if(dn || !last){ last = {p:h.point.clone(), t:now}; act = null;
+          let best = null, bd = .09; list.forEach(s=>{ if(s.lo>s.hi) return; const a = sp0(s.items[s.lo]).distanceTo(h.point), b2 = sp0(s.items[s.hi]).distanceTo(h.point); if(a<bd){ bd = a; best = {s, side:'lo'}; } if(b2<bd){ bd = b2; best = {s, side:'hi'}; } });
+          if(best){ act = best; best.s['m'+(best.side==='lo'?'L':'H')]!=null && mk.setAlpha(best.s['m'+(best.side==='lo'?'L':'H')], 0); }
+          else if(now-lastW>1600){ lastW = now; say('Parti da un\'estremità del nastro (punto verde).', 'bad'); }
+          return; }
+        if(!act) return;
+        const d = last.p.distanceTo(h.point), dt = now-last.t; if(d<.004 || dt<=0) return;
+        const sp = d/dt*1000; if(sp>lim){ fast++; if(fast>=2){ act.torn = true; torn++; S.mistake('Troppo veloce: il nastro si strappa e lascia un pezzo attaccato.'); const s = act.s, fr = act.side==='lo' ? s.items[s.lo] : s.items[s.hi]; act.mm = warn.add(sp0(fr), {x:0,y:1,z:0}, 1, '#ff3b30'); for(let k=0;k<7;k++){ const q = sp0(fr).clone(); q.x += (Math.random()-.5)*.04; q.y += (Math.random()-.5)*.04; q.z += (Math.random()-.5)*.04; warn.add(q, {x:0,y:1,z:0}, .9, '#ff7a6b'); } say('Nastro strappato! Premi sul punto rosso e riprendi da lì.', 'bad'); return; } } else fast = 0;
+        last = {p:h.point.clone(), t:now};
+        const s = act.s; let idx = -1, bd = .06;
+        for(let k=s.lo;k<=s.hi;k++){ const dd = sp0(s.items[k]).distanceTo(h.point); if(dd<bd){ bd = dd; idx = k; } }
+        if(idx>=0){ if(act.side==='lo' && idx>=s.lo) peel(s,'lo',idx); else if(act.side==='hi' && idx<=s.hi) peel(s,'hi',idx); }
         const p = gone/total; S.progress(p);
-        if(p>=(G2.easy?.1:.9) && !fin){ fin = true; S.setMove(null); placed.forEach(it=>it.L.setAlpha(it.i, 0)); setTimeout(()=>S.next(), 500); }
-      }); }};
+        if(p>=((G2.easy&&!window.__hard)?.1:.9) && !fin){ fin = true; S.setMove(null); strips.forEach(q=>q.items.forEach(it=>it.L.setAlpha(it.i, 0))); mk.remove(); warn.remove(); setTimeout(()=>S.next(), 500); }
+      });
+      if(window.__dbgOn) window.__rm = {S, list, get act(){ return act ? {side:act.side, torn:!!act.torn} : null; }, get fast(){ return fast; }, get lim(){ return window.__tapeLimit; }, get gone(){ return gone; }, total, get torn(){ return torn; }};
+      this.leave = ()=>{ try{ mk.remove(); warn.remove(); }catch(_){} };
+    }};
 
     const clean = {name:'Pulisci', tip:'Prima del nastro il pezzo va <b>pulito e sgrassato</b>: il nastro non tiene sullo sporco. Ci sono i <b>DPI</b>: guanti e occhiali.', layout:'wide', enter(S){
       S.wipe({title:'Sgrassa il pezzo', hint:'Tieni premuto e passa il panno con lo sgrassante su tutto il pezzo.', color:'#9a8d6c'}, ()=>S.next()); }};
 
-    const CURVE = (t,s)=>!EDGE(t,s) && (t<.22||t>.78) && (s<.24||s>.76);
-    const FESS = (t,s)=>!EDGE(t,s) && !CURVE(t,s) && (t<.16||t>.84);
-    const TOPB2 = (t,s)=>TOPB(t,s) && !CURVE(t,s) && !FESS(t,s), BOTB2 = (t,s)=>BOTB(t,s) && !CURVE(t,s) && !FESS(t,s);
     const kit = ()=>G2.stepKit || {};
     const check = ()=>kit().pickStep({name:'Controllo finale', tip:'Prima di verniciare si <b>controlla tutto il lavoro</b>: un varco costa un\'intera ripassata.', q:'Prima di entrare in cabina, come controlli la mascheratura?', opts:[
       ['Passo il dito lungo i bordi: nastro ben premuto, nessun varco, carta fissata e senza pieghe', 1, 'Giusto: un bordo non premuto lascia entrare vernice e crea la riga di vernice sotto il nastro.'],
       ['Guardo solo da lontano: se sembra a posto, entro in cabina', 0, 'No: i varchi piccoli si vedono solo da vicino e dopo la verniciatura è tardi.'],
       ['Aggiungo altra carta sopra, anche dove non serve, per sicurezza', 0, 'No: troppa carta fa pieghe e peso; si controlla, non si copre a caso.'],
       ['Soffio con la pistola ad aria sui bordi per farli aderire', 0, 'No: l\'aria solleva il nastro e porta polvere sul pezzo.']]});
-    const HANDLE = (t,s)=>!EDGE(t,s) && !CURVE(t,s) && !FESS(t,s) && t>.34 && t<.66 && s>.38 && s<.62;
-    const RING = (t,s)=>!EDGE(t,s) && !CURVE(t,s) && !FESS(t,s) && (s<.24||s>.76) && t>=.16 && t<=.84;
     const steps = [clean,
-      maskStep('Bordi e guarnizioni', 'Sui bordi dritti serve il <b>nastro di carta da 19-25 mm</b>: segue la linea e copre bene la guarnizione.', EDGE, ['nastro'], 'i bordi', {tools:['fine','nastro','largo','imballo'], why:{
+      maskStep('Bordi e guarnizioni', 'Sui bordi dritti serve il <b>nastro di carta da 19-25 mm</b>: lo fai scorrere piano lungo la linea e copre bene la guarnizione.', PATH.edges, ['nastro'], 'i bordi', {tools:['fine','nastro','largo','imballo'], why:{
         fine:'Il fine-line (3-6 mm) è per linee nitide e curve: su un bordo lungo e dritto non copre abbastanza.',
         largo:'Troppo largo: sul bordo non segue la linea e copre anche la zona da verniciare.',
         imballo:'Il nastro da imballo lascia colla e si stacca male dalla vernice.'}}),
-      maskStep('Angoli e curve', 'Sugli angoli e sulle curve serve il <b>nastro fine-line 3-6 mm</b>: si piega senza fare pieghe e dà una linea netta.', CURVE, ['fine'], 'gli angoli', {tools:['fine','nastro','largo'], why:{
+      maskStep('Angoli e curve', 'Sugli angoli e sulle curve serve il <b>nastro fine-line 3-6 mm</b>: si piega senza fare pieghe e dà una linea netta. Piano, altrimenti si strappa.', PATH.curves, ['fine'], 'gli angoli', {tools:['fine','nastro','largo'], why:{
         nastro:'Il nastro da 19-25 mm sulle curve fa pieghe e lascia varchi: sugli angoli serve il fine-line.',
         largo:'Troppo largo: sulle curve si arriccia e non segue la forma.'}}),
-      maskStep('Fessure e battute', 'Nelle fessure e nelle battute si usa il <b>nastro in gommapiuma</b>: sigilla e ammorbidisce la riga di vernice.', FESS, ['foam'], 'le fessure', {tools:['foam','nastro','imballo'], why:{
+      maskStep('Fessure e battute', 'Nelle fessure e nelle battute si usa il <b>nastro in gommapiuma</b>: sigilla e ammorbidisce la riga di vernice.', PATH.gaps, ['foam'], 'le fessure', {tools:['foam','nastro','imballo'], why:{
         nastro:'Il nastro piatto nelle fessure lascia una riga dura di vernice: serve la gommapiuma, che ammorbidisce il bordo.',
         imballo:'Il nastro da imballo lascia colla e non sigilla la fessura.'}})];
-    steps.push(maskStep('Maniglia, serratura e logo', 'Maniglia, serratura e logo si mascherano con il <b>nastro fine-line 3-6 mm</b>, seguendo il contorno: lasciarli scoperti li sporca di vernice.', HANDLE, ['fine'], 'maniglia e dettagli', {tools:['fine','nastro','largo','imballo'], why:{
+    steps.push(maskStep('Elementi da bordare', 'Maniglia, serratura, sensori, ugelli e loghi si mascherano con il <b>nastro fine-line 3-6 mm</b>, <b>bordando</b> tutto il contorno: lasciarli scoperti li sporca di vernice. Cerca i nomi sul pezzo.', null, ['fine'], 'gli elementi', {elems:true, tools:['fine','nastro','largo','imballo'], why:{
       nastro:'Il nastro da 19-25 mm sul contorno di un dettaglio piccolo fa pieghe e lascia varchi.',
-      largo:'Troppo largo: copre anche la zona da verniciare attorno alla maniglia.',
-      imballo:'Il nastro da imballo lascia colla sulla maniglia e sulla vernice.'}}));
-    steps.push(maskStep('Carta di protezione', 'Dopo i bordi si stende la <b>carta da mascheratura</b>: copre la fascia vicina al pezzo, così la nebbia di vernice non la sporca.', RING, ['carta'], 'la fascia vicina', {tools:['carta','giornale','imballo','nastro'], why:{
+      largo:'Troppo largo: copre anche la zona da verniciare attorno all\'elemento.',
+      imballo:'Il nastro da imballo lascia colla sull\'elemento e sulla vernice.'}}));
+    steps.push(maskStep('Carta di protezione', 'Dopo i bordi si stende la <b>carta da mascheratura</b>: copre la fascia vicina al pezzo, così la nebbia di vernice non la sporca.', PATH.paper, ['carta'], 'la fascia vicina', {tools:['carta','giornale','imballo','nastro'], why:{
       giornale:'Il giornale lascia inchiostro e lascia passare la vernice: serve carta da mascheratura.',
       imballo:'Il nastro da imballo non è carta e lascia colla sulla vernice.',
       nastro:'Il nastro da solo non basta per le superfici: serve la carta, fissata con il nastro.'}}));
-    steps.push(maskStep('Fissa la carta', 'La carta si <b>fissa con nastro 19-25 mm</b> su tutto il bordo, senza lasciare varchi: se si alza, la vernice ci passa sotto.', RING, ['nastro'], 'la carta', {tools:['nastro','fine','largo','imballo'], why:{
+    steps.push(maskStep('Fissa la carta', 'La carta si <b>fissa con nastro 19-25 mm</b> lungo il bordo, senza lasciare varchi: se si alza, la vernice ci passa sotto.', PATH.fix, ['nastro'], 'la carta', {tools:['nastro','fine','largo','imballo'], why:{
       fine:'Il fine-line è troppo stretto per tenere ferma la carta.',
       largo:'Il nastro largo copre troppo e ostacola la linea di verniciatura.',
       imballo:'Il nastro da imballo lascia colla e si stacca male.'}}));
-    if(lvl>=1) steps.push(maskStep(lvl===1 ? 'Pannelli vicini' : 'Vetri', lvl===1 ? 'Copri la fascia vicina con <b>carta fissata con nastro largo 36-48 mm</b>: la vernice nebulizzata non deve sporcarla.' : 'Copri i <b>vetri</b> con carta fissata con nastro largo.', TOPB2, ['carta','largo'], lvl===1 ? 'il pannello vicino' : 'i vetri', {tools:['carta','largo','fine','giornale'], why:{
+    if(lvl>=1) steps.push(maskStep(lvl===1 ? 'Pannelli vicini' : 'Vetri', lvl===1 ? 'Copri la fascia vicina con <b>carta fissata con nastro largo 36-48 mm</b>: la vernice nebulizzata non deve sporcarla.' : 'Copri i <b>vetri</b> con carta fissata con nastro largo.', PATH.near, ['carta','largo'], lvl===1 ? 'il pannello vicino' : 'i vetri', {tools:['carta','largo','fine','giornale'], why:{
       fine:'Il fine-line è troppo stretto: per le grandi superfici servono carta e nastro largo.',
       giornale:'Il giornale lascia inchiostro e lascia passare la vernice.'}}));
-    if(lvl>=2) steps.push(maskStep('Soglia, cerchi e gomme', 'Proteggi la parte bassa: <b>soglia, cerchi e gomme</b>, con carta e nastro largo.', BOTB2, ['carta','largo'], 'la parte bassa', {tools:['carta','largo','fine','giornale'], why:{
+    if(lvl>=2) steps.push(maskStep('Soglia, cerchi e gomme', 'Proteggi la parte bassa: <b>soglia, cerchi e gomme</b>, con carta e nastro largo.', PATH.low, ['carta','largo'], 'la parte bassa', {tools:['carta','largo','fine','giornale'], why:{
       fine:'Il fine-line è troppo stretto per proteggere cerchi e gomme.',
       giornale:'Il giornale lascia inchiostro e lascia passare la vernice.'}}));
     steps.push(check());
