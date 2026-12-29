@@ -102,4 +102,4 @@
 .hb-box .v3d,.hb-box .v3d-stage,.hb-box .v3d *{pointer-events:none!important}
 
 /* l'auto non copre mai il testo: sta nella metà destra della pagina */
-.it-car{left:51%!important; right:-5%!important; top:4%!important; bottom:-1%!important}
+.it-car{left:48%!important; right:2%!important; top:6%!important; bottom:2%!important}

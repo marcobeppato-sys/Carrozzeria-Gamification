@@ -72,7 +72,7 @@
     hb.addEventListener('pointerup', ()=>{ last = null; }); hb.addEventListener('pointercancel', ()=>{ last = null; });
     try{
       H.car = LAB.viewer3d.mount(hb, {view:'hero', maxPR:2, vehicle:'bugatti-veyron', transparent:true, paint:{color:'#d9dde3', finish:'metallizzato'}, onFail:()=>{},
-        onReady:()=>{ if(!H.alive || ready) return; ready = true; setTimeout(()=>{ try{ H.car.lock(); }catch(_){} try{ H.car.dist(1.3); }catch(_){} fitHero(); }, 80); H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
+        onReady:()=>{ if(!H.alive || ready) return; ready = true; setTimeout(()=>{ try{ H.car.lock(); }catch(_){} try{ H.car.dist(1.7); }catch(_){} fitHero(); }, 80); H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
     }catch(_){}
   };
   LAB.showEntrance = function(){
