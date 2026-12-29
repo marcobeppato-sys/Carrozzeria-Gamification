@@ -1060,7 +1060,7 @@
         else { add(new THREE.BoxGeometry(2.6*s,1.3*s,1.7*s), blk, 0,.65*s,0); add(new THREE.BoxGeometry(1.3*s,.45*s,.9*s), M(0xff8a1a,0,.6), 0,1.5*s,0); add(new THREE.CylinderGeometry(.28*s,.28*s,3*s,8), blk, 0,.7*s,2.3*s).rotation.x = Math.PI/2; }
         let ring = null;
         if(sp.ring!==false){ ring = new THREE.Mesh(own(new THREE.TorusGeometry(1.9*s,.14*s,8,36)), own(new THREE.MeshBasicMaterial({color:0xffd60a, transparent:true, opacity:.95, depthTest:false}))); ring.rotation.x = Math.PI/2; ring.position.y = .4*s; ring.renderOrder = 20; outer.add(ring); }
-        outer.position.copy(sp.point); outer.quaternion.setFromUnitVectors(V(0,1,0), ax); scene.add(outer); draw();
+        outer.position.copy(sp.point); outer.quaternion.setFromUnitVectors(V(0,1,0), ax); if(sp.along){ const xa = V(1,0,0).applyQuaternion(outer.quaternion), al = sp.along.clone().addScaledVector(ax, -sp.along.dot(ax)); if(al.lengthSq()>1e-6){ al.normalize(); let ang = Math.acos(Math.max(-1,Math.min(1,xa.dot(al)))); if(xa.clone().cross(al).dot(ax)<0) ang = -ang; outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, ang)); } } scene.add(outer); draw();
         const F = {obj:outer, point:sp.point.toArray(), axis:ax.toArray(), kind, size:s,
           turn(r){ inner.rotation.y = r; draw(); }, lift(d){ inner.position.y = d; draw(); },
           ring(c, on){ if(ring){ ring.visible = on!==false; if(c) ring.material.color.set(c); draw(); } },
@@ -1181,7 +1181,7 @@
           const to = (tgt ? vv(tgt) : controls.target).clone(), d = vv(dirv).clone().normalize(), from = camera.position.clone(), t0 = controls.target.clone(), end = to.clone().addScaledVector(d, dist), st = performance.now(), T = ms==null ? 500 : ms;
           return new Promise(res=>{ const step = ()=>{ const k = T<=0 ? 1 : Math.min(1, (performance.now()-st)/T), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
             controls.target.lerpVectors(t0, to, e); camera.position.lerpVectors(from, end, e); controls.update(); draw(); if(k<1 && working) setTimeout(step, 16); else res(); }; step(); }); },
-        bolt(spec){ return mkFastener({kind:spec.kind, size:spec.size, ring:spec.ring, point:vv(spec.point), axis:vv(spec.axis)}); },
+        bolt(spec){ return mkFastener({kind:spec.kind, size:spec.size, ring:spec.ring, point:vv(spec.point), axis:vv(spec.axis), along:spec.along ? vv(spec.along) : null}); },
         shot(w, h){ renderer.render(scene, camera); const c2 = document.createElement('canvas'); c2.width = w||320; c2.height = h||180; const x = c2.getContext('2d'); x.drawImage(canvas, 0, 0, c2.width, c2.height); try{ return c2.toDataURL('image/jpeg', .72); }catch(_){ return ''; } },
         detach(off, ms, rot){   // il pezzo si stacca e si sposta di off (vettore mondo)
           off = vv(off); const T = ms||1500, st = performance.now(), base = clipPl.map(p=>p.constant), ids = [...keep];

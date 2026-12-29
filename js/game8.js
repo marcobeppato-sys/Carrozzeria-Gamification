@@ -65,9 +65,13 @@
       const extra = [], labels = [];
       if(opt.elems){
         const list = ELEMS[part0] || [];
-        const hb = w.box && (part0==='door' ? w.box('handle'+(left?'_l':'')) : part0==='rdoor' ? w.box('rhandle'+(left?'_l':'')) : null);
+        let hb = w.box && (part0==='door' ? w.box('handle'+(left?'_l':'')) : part0==='rdoor' ? w.box('rhandle'+(left?'_l':'')) : null);
+        if(!hb && (part0==='door' || part0==='rdoor') && w.bounds){   // l'auto non ha la maniglia come pezzo: la metto dove sta davvero, in alto verso il bordo posteriore
+          const bd = w.bounds(), xo = Math.abs(bd.min[0])>Math.abs(bd.max[0]) ? bd.min[0] : bd.max[0], yh = bd.min[1]+(bd.max[1]-bd.min[1])*.74, zh = bd.min[2]+(bd.max[2]-bd.min[2])*.2;
+          hb = {min:[xo-.01, yh-.02, zh-.08], max:[xo+.01, yh+.02, zh+.08]}; }
         if(hb){ let am = 1e9, aM = -1e9, bm = 1e9, bM = -1e9; for(const x of [hb.min[0],hb.max[0]]) for(const y of [hb.min[1],hb.max[1]]) for(const z of [hb.min[2],hb.max[2]]){ const [aa,bb] = ab({x,y,z}); am = Math.min(am,aa); aM = Math.max(aM,aa); bm = Math.min(bm,bb); bM = Math.max(bM,bb); }
-          const ha = (aM-am)/2+.03, hbb = Math.min((bM-bm)/2+.03, .09), ca = Math.min(a1-ha-.02, Math.max(a0+ha+.02, (am+aM)/2)), cb = Math.min(b1-hbb-.02, Math.max(b0+hbb+.02, (bm+bM)/2)); polys.push({abLoop:loop(ca, cb, ha, hbb), name:'Maniglia', ca, cb}); const hs = surfAt(ca, cb); if(hs) extra.push(w.bolt({kind:'badge', point:[hs.point.x+hs.normal.x*.014, hs.point.y+hs.normal.y*.014, hs.point.z+hs.normal.z*.014], axis:[hs.normal.x, hs.normal.y, hs.normal.z], size:Math.max(.02, (ha-.03)*2/3.4), ring:false})); }
+          const ha = (aM-am)/2+.03, hbb = Math.min((bM-bm)/2+.03, .07), ca = Math.min(a1-ha-.02, Math.max(a0+ha+.02, (am+aM)/2)), cb = Math.min(b1-hbb-.02, Math.max(b0+hbb+.02, (bm+bM)/2));
+          polys.push({abLoop:loop(ca, cb, ha, hbb), name:'Maniglia', ca, cb}); const hs = surfAt(ca, cb); if(hs) extra.push(w.bolt({kind:'badge', point:[hs.point.x+hs.normal.x*.014, hs.point.y+hs.normal.y*.014, hs.point.z+hs.normal.z*.014], axis:[hs.normal.x, hs.normal.y, hs.normal.z], along:[0,0,1], size:.04, ring:false})); }
         list.forEach(e=>{ if((e.n==='Serratura') && !hb) return; const a = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').ca + .0) : NA(e.t), b = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').cb - .13) : NB(e.s);
           const sp = surfAt(a, b); if(!sp) return; const q = ab(sp.point);
           extra.push(w.bolt({kind:e.k, point:[sp.point.x+sp.normal.x*.012, sp.point.y+sp.normal.y*.012, sp.point.z+sp.normal.z*.012], axis:[sp.normal.x, sp.normal.y, sp.normal.z], size:e.r*(e.k==='badge'?.75:1.15), ring:false}));
@@ -97,7 +101,7 @@
       const say = (t, cls)=>{ const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb '+(cls||''); f.textContent = t; } };
       /* il nastro è una fascia che avanza uniforme lungo il percorso: non colora l'area sotto il dito */
       const T = []; { let o = 0; stripsDef.forEach(seq=>{ T.push({a:o, n:seq.length, prog:-1, dir:1, done:false}); o += seq.length; }); }
-      const TOL = .12, OFF = .2; let actT = null, brokenT = null, offN = 0, lastOff = 0;
+      const TOL = .09, OFF = .11; let actT = null, brokenT = null, offN = 0, lastOff = 0;
       const headP = t=>samples[t.a+t.prog].p;
       const lay = (t, i2, key)=>{ const sm = samples[i2], prev = t.prog>=0 ? samples[t.a+t.prog].p : null, L = layerOf(key);
         const pts = []; if(prev && prev!==sm.p){ const dd = prev.distanceTo(sm.p), n = Math.max(1, Math.ceil(dd/.004)); for(let q=1;q<=n;q++) pts.push(prev.clone().lerp(sm.p, q/n)); } else pts.push(sm.p.clone());
@@ -127,11 +131,11 @@
         for(let q=1;q<=40;q++){ const pr = t.prog+t.dir*q; if(pr<0 || pr>=t.n) break; const dd = samples[t.a+pr].p.distanceTo(P); if(dd<bd2){ bd2 = dd; bi = pr; } }
         if(bi>=0 && bd2<TOL){ offN = 0; const dir = t.dir; for(let pr=t.prog+dir; dir>0 ? pr<=bi : pr>=bi; pr+=dir){ lay(t, t.a+pr, key2); t.prog = pr; }
           if(t.prog===0 || t.prog===t.n-1){ t.done = true; actT = null; } }
-        else if(bd2>OFF){ offN++; if(offN>=8 && now-lastOff>2500){ offN = 0; lastOff = now; S.mistake('Sei troppo lontano dalla linea gialla: riporta il dito sul nastro e seguila.'); } } else offN = Math.max(0, offN-1);
+        else if(bd2>OFF){ offN++; if(offN>=3 && now-lastOff>1500){ offN = 0; lastOff = now; S.mistake('Sei uscito dalla linea gialla: riporta il dito sul nastro e seguila.'); } } else offN = Math.max(0, offN-1);
         const p = covered/total; S.progress(p);
         if(p>=((G2.easy&&!window.__hard)?.1:.96) && !fin){ fin = true; alive = false; S.setMove(null); guide.remove(); warn.remove(); starts.remove(); ui.remove(); extra.forEach(x=>{ try{ x.remove(); }catch(_){} }); const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb ok'; f.textContent = 'Fatto: '+what+' mascherato.'; } setTimeout(()=>S.next(), 700); }
       });
-      if(window.__dbgOn){ window.__mk = {S, w, samples, strips, stripsDef, get covered(){ return covered; }, total, get torn(){ return torn; }, get broken(){ return broken; }, ab}; }
+      if(window.__dbgOn){ window.__mk = {S, w, hasHandle:()=>polys.some(p=>p.name==='Maniglia'), samples, strips, stripsDef, get covered(){ return covered; }, total, get torn(){ return torn; }, get broken(){ return broken; }, ab}; }
       this.leave = ()=>{ alive = false; try{ guide.remove(); warn.remove(); starts.remove(); }catch(_){} ui.remove(); extra.forEach(x=>{ try{ x.remove(); }catch(_){} }); };
     }});
 
