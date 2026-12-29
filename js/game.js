@@ -155,7 +155,7 @@
 
     /* ---- teoria: il libro di didattica della postazione ---- */
     function openTheory(id){
-      const ov = LAB.el('div','gm-theoryov'); ov.innerHTML = '<div class="gm-quizbar"><button class="gm-exit" type="button">✕ Chiudi</button><b>'+esc((LAB.stations[id]||{short:id==='wrapping'?'Wrapping':'Car detailing'}).short)+' · Teoria</b></div><div class="gm-theorybody"></div>';
+      const ov = LAB.el('div','gm-theoryov'); ov.innerHTML = '<div class="gm-quizbar"><button class="gm-exit" type="button">← Indietro</button><b>'+esc((LAB.stations[id]||{short:id==='wrapping'?'Wrapping':'Car detailing'}).short)+' · Teoria</b></div><div class="gm-theorybody"></div>';
       root.appendChild(ov); const body = ov.querySelector('.gm-theorybody');
       let api = null; try{ api = LAB.libro.mount(body, {station:id}); }catch(e){ body.innerHTML = '<p style="padding:16px">La teoria di questa postazione arriva a breve.</p>'; }
       ov.querySelector('.gm-exit').onclick = ()=>{ try{ api && api.unmount(); }catch(_){} ov.remove(); };
@@ -164,7 +164,7 @@
     /* ---- quiz teorico (20 domande a caso per livello) ---- */
     function openQuiz(st){
       const data = LAB.quizData && LAB.quizData[st]; if(!data){ LAB.modal('<h2 class="kg">QUIZ</h2><p>Le domande di questa postazione arrivano a breve.</p>', [{label:'OK'}]); return; }
-      const ov = LAB.el('div','gm-quizov'); ov.innerHTML = '<div class="gm-quizbar"><button class="gm-exit" type="button">✕ Chiudi</button><b>'+esc((LAB.stations[st]||{short:st==='wrapping'?'Wrapping':'Car detailing'}).short)+' · Quiz</b></div><div class="gm-quizbody"></div>';
+      const ov = LAB.el('div','gm-quizov'); ov.innerHTML = '<div class="gm-quizbar"><button class="gm-exit" type="button">← Indietro</button><b>'+esc((LAB.stations[st]||{short:st==='wrapping'?'Wrapping':'Car detailing'}).short)+' · Quiz</b></div><div class="gm-quizbody"></div>';
       root.appendChild(ov); ov.querySelector('.gm-exit').onclick = ()=>ov.remove();
       try{ LAB.state.stationId = st; LAB.mountQuiz(ov.querySelector('.gm-quizbody'), Object.assign({stationId:st}, data)); }catch(e){ ov.querySelector('.gm-quizbody').textContent = 'Quiz non disponibile: '+e.message; }
     }
@@ -246,7 +246,7 @@
       root.classList.add('working'); side.hidden = true; chip.hidden = true; root.querySelector('.gm-hint').hidden = true;
       const hud = LAB.el('div','gm-hud');
       hud.innerHTML =
-        '<button class="gm-exit" type="button" aria-label="Esci">✕</button>'+
+        '<button class="gm-exit" type="button" aria-label="Indietro">← Indietro</button>'+
         '<div class="gm-title"><small>Carteggiatura · Graffio · Livello '+(sel.lvl+1)+'</small><b>'+esc(LAB.viewer3d.heroName(part))+'</b></div>'+
         '<div class="gm-bar" aria-label="Progresso"><i></i></div><span class="gm-pct">0%</span>'+
         '<div class="gm-tools"><button type="button" data-m="work" aria-pressed="true">🧽 Carteggia</button><button type="button" data-m="orbit" aria-pressed="false">✋ Gira</button></div>';

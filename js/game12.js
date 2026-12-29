@@ -172,12 +172,29 @@
       const fb = S.panel.querySelector('.gm-fb'); let hb = null;
       S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ const op = o.opts.find(x=>x[0]===b.dataset.id);
         S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
-        if(op[4]){ ok = true; fb.className = 'gm-fb ok'; fb.textContent = 'Scelta giusta: ora tieni premuto il pulsante.'; if(!hb){ hb = holdBtn(U.ui, o.hold, 1000, async ()=>{ fb.textContent = o.after; S.progress(1); if(o.run) await o.run(S, W); setTimeout(()=>S.next(), 900); }); }
+        if(op[4]){ ok = true; fb.className = 'gm-fb ok'; fb.textContent = pend ? 'Scelta giusta: ora tocca i cerchi blu e stendi il telo sulla vernice vicina.' : 'Scelta giusta: ora tieni premuto il pulsante.'; if(!hb && !pend){ hb = holdBtn(U.ui, o.hold, 1000, async ()=>{ fb.textContent = o.after; S.progress(1); if(o.run) await o.run(S, W); setTimeout(()=>S.next(), 900); }); }
           S.closePanel && setTimeout(()=>S.closePanel(), 600); }
         else { ok = false; S.mistake(op[5]); fb.className = 'gm-fb bad'; fb.textContent = op[5]; if(hb){ hb.remove(); hb = null; } } });
+      let pend = 0, spotIv = 0; const spotEls = [];
+      if(o.spots){
+        const bd = W.bounds(), c = [0,1,2].map(k=>(bd.min[k]+bd.max[k])/2), ext = [0,1,2].map(k=>(bd.max[k]-bd.min[k])/2), od = o.spots, ax = od.map(Math.abs).indexOf(Math.max.apply(null, od.map(Math.abs))), sg = Math.sign(od[ax])||1;
+        const oa = [0,1,2].filter(k=>k!==ax), M = .16, pts = [];
+        const mk = (u,v)=>{ const P = c.slice(); P[ax] = sg>0 ? bd.min[ax] : bd.max[ax]; P[oa[0]] = c[oa[0]]+u*(ext[oa[0]]+M); P[oa[1]] = c[oa[1]]+v*(ext[oa[1]]+M); return P; };   // sul piano del pezzo, attorno al suo contorno
+        [[-1,0],[1,0],[0,-1],[0,1]].forEach(([u,v])=>pts.push(mk(u,v)));  // basso/alto (o sinistra/destra) e indietro/avanti
+        const names = {door:['Soglia','Cornice del tetto','Montante posteriore','Parafango'], rdoor:['Soglia','Cornice del tetto','Parafango posteriore','Portiera anteriore'], fender:['Soglia','Cofano','Portiera','Paraurti'], rear:['Soglia','Tetto','Paraurti','Portiera'], hood:['Parafango','Parafango','Parabrezza','Paraurti'], roof:['Fiancata','Fiancata','Lunotto','Parabrezza'], bumperF:['Parafango','Parafango','Sottoscocca','Cofano'], bumperR:['Parafango','Parafango','Sottoscocca','Baule']};
+        const order = [[-1,0],[1,0],[0,-1],[0,1]];
+        const nm = names[o.partId]||['Vernice','Vernice','Vernice','Vernice'];
+        const dv = od.slice(), dl = Math.hypot(dv[0],dv[1],dv[2])||1, big = (Math.max.apply(null, ext)*2+.9)*2.1;
+        setTimeout(()=>{ W.view(dv.map(x=>x/dl), big, c, 500); }, 420);
+        pts.forEach((P,i)=>{ const d = el('button','sm-spot','<i>🟦</i><b>Telo: '+nm[i]+'</b>'); d.type = 'button'; U.ui.appendChild(d); pend++; spotEls.push({d, P});
+          d.onclick = ()=>{ if(d.classList.contains('on')) return; d.classList.add('on'); d.querySelector('i').textContent = '✅'; pend--; fb.className = 'gm-fb ok'; fb.textContent = pend ? 'Telo steso: ancora '+pend+' punti.' : 'Vernice vicina coperta.'; S.progress(1-pend/pts.length);
+            if(!pend && ok){ const pr = S.panel.querySelector('.det-tools button[aria-pressed="true"]'); if(pr) pr.click(); S.closePanel && setTimeout(()=>S.closePanel(), 300); } }; });
+        const place = ()=>{ const st = U.stage.getBoundingClientRect(); spotEls.forEach(({d,P})=>{ const q = W.project(P); d.style.left = (q.x-st.left)+'px'; d.style.top = (q.y-st.top)+'px'; d.style.display = q.behind ? 'none' : ''; }); };
+        spotIv = setInterval(place, 90); place();
+      }
       if(o.camera) setTimeout(()=>o.camera(W), 220);
       if(dbg) window.__sm = {S, act:o};
-      this.leave = ()=>{ U.kill(); };
+      this.leave = ()=>{ clearInterval(spotIv); U.kill(); };
     }});
 
     /* ---------- passo: viti, clip e connettori sul pezzo ---------- */
@@ -263,7 +280,7 @@
     }});
 
     /* ---------- passi senza oggetti sul pezzo ---------- */
-    const PRE = actStep({name:'Proteggi e prepara', tip:'Prima di toccare il pezzo si <b>prepara il lavoro</b>: telo sulla vernice vicina e sacchetti etichettati per viti e clip. Ci sono i <b>DPI</b>: guanti, occhiali e scarpe.', note:'Scegli che cosa fai, poi tieni premuto il pulsante.', hold:'Tieni premuto: prepara', after:'Vernice protetta e sacchetti pronti.',
+    const PRE = actStep({spots:offVec, partId:part0, name:'Proteggi e prepara', tip:'Prima di toccare il pezzo si <b>prepara il lavoro</b>: telo sulla vernice vicina e sacchetti etichettati per viti e clip. Ci sono i <b>DPI</b>: guanti, occhiali e scarpe.', note:'Scegli che cosa fai, poi tieni premuto il pulsante.', hold:'Tieni premuto: prepara', after:'Vernice protetta e sacchetti pronti.',
       opts:[['prep','🧰','Telo sulla vernice vicina e sacchetti etichettati','Il rimontaggio è facile e nulla si graffia',true],['subito','🔧','Inizio subito a svitare','Si perdono viti e posizioni',false,'Senza telo e sacchetti rovini la vernice vicina e al rimontaggio non sai dove vanno viti e clip.'],['forza','🔨','Tolgo il pezzo con la forza','Si rompono clip e attacchi',false,'La forza rompe clip e attacchi: prima si prepara il lavoro.']]});
     const BATT = actStep({name:'Batteria e airbag', tip:'Con <b>sensori e airbag</b> nel pezzo si lavora senza alimentazione: prima si toglie la corrente e si aspetta, poi si smonta.', note:'Scegli come metti in sicurezza, poi tieni premuto il pulsante.', hold:'Tieni premuto: scollega', after:'Batteria scollegata e tempo di attesa rispettato.',
       opts:[['neg','🔋','Quadro spento, polo negativo scollegato, attesa','Airbag e centraline si scaricano',true],['pos','⚡','Scollego il polo positivo per primo','Scintille se la chiave tocca la carrozzeria',false,'Si toglie prima il negativo (massa): senza scintille se la chiave tocca la carrozzeria.'],['no','🚫','Lavoro con la batteria collegata','Rischio che l\'airbag si apra',false,'Con la batteria collegata l\'airbag può aprirsi: serve la procedura.']]});

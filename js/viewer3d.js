@@ -233,6 +233,8 @@
         if(o.userData.kind==='body' && !o.userData.wrapOnly){ m.map = null; m.color.set(0x6b7280); m.metalness = .85; m.clearcoat = .6; m.clearcoatRoughness = .12; m.roughness = .32; m.envMapIntensity = 1.1; if('specularIntensity' in m) m.specularIntensity = .5; if(m.specularColor) m.specularColor.set(0x888888); if('iridescence' in m) m.iridescence = 0; m.needsUpdate = true; }
         else if(m.name==='Glass' || (o.userData.kind==='glass' && m.transmission>0)){                 // vetro trasparente semplice: la trasmissione vera raddoppia il lavoro del telefono
           m.transmission = 0; m.transparent = true; m.opacity = .3; m.depthWrite = false; m.color.set(0x0c1418); m.roughness = .03; m.envMapIntensity = 1.65; o.castShadow = false; }
+        else if(o.userData.kind==='glass' && !isLens(o) && m.color && (m.color.r+m.color.g+m.color.b)/3 > .5){   // vetri chiari del modello: restano chiari ma azzurrati e trasparenti, mai del colore della carrozzeria
+          m.color.set(0x8fa9b8); m.transparent = true; m.opacity = .38; m.depthWrite = false; m.metalness = 0; m.roughness = .05; m.envMapIntensity = .5; if(m.map) m.map = null; o.castShadow = false; }
         else if(m.roughness < .1){ m.envMapIntensity = 1.45; }   // cromature
       }
     } });

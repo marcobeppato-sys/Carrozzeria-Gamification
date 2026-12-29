@@ -44,3 +44,10 @@
 
 /* etichette dei piccoli elementi da bordare (mascheratura) */
 .mk-lab{position:absolute; transform:translateX(-50%); padding:2px 8px; border-radius:999px; background:#101722e6; border:1px solid #ffd60a; color:#ffe9a8; font-size:11px; font-weight:800; white-space:nowrap; pointer-events:none}
+
+.gm-dpi-row{display:flex; gap:8px; align-items:stretch} .gm-dpi-row .gm-go{flex:1; width:auto; margin-top:4px} .gm-dpi-back{margin-top:4px; padding:0 16px; border-radius:12px; border:1px solid #3a4560; background:#1d2638; color:#dfe7f5; font-weight:800; font-size:14px}
+
+/* punti dove stendere il telo sulla vernice vicina */
+.sm-spot{position:absolute; transform:translate(-50%,-50%); display:flex; align-items:center; gap:5px; padding:4px 10px 4px 6px; border-radius:999px; border:2px solid #4aa3ff; background:#0e2a4ae6; color:#dff0ff; font:800 12px inherit; font-family:inherit; cursor:pointer; pointer-events:auto; animation:smpulse 1.2s infinite}
+.sm-spot i{font-style:normal; font-size:16px} .sm-spot.on{border-color:#34c759; background:#123a24e6; animation:none}
+@keyframes smpulse{0%,100%{box-shadow:0 0 0 0 #4aa3ff88}50%{box-shadow:0 0 0 9px #4aa3ff00}}

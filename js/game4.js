@@ -72,7 +72,7 @@
     const {root, side, chip, car} = cx;
     const isMask = /^mask/.test(which), scene = (which==='esterno'||isMask) ? ext : intr, draw0 = (which==='esterno'||isMask) ? drawExt : drawInt;
     const ov = LAB.el('div','gm-det'); ov.innerHTML =
-      '<div class="det-stage"><canvas width="'+W+'" height="'+H+'"></canvas><div class="gm-hud"><button class="gm-exit" type="button" aria-label="Esci">✕</button><div class="gm-title"><small>'+(isMask?'Mascheratura':'Car detailing')+'</small><b>'+(isMask?'Mascheratura · livello '+(+which.slice(4)+1):which==='esterno'?'Lavaggio esterno a mano':'Pulizia degli interni')+'</b></div><div class="gm-bar"><i></i></div><span class="gm-pct">0%</span></div><div class="gm-tag">SCENA</div></div>'+
+      '<div class="det-stage"><canvas width="'+W+'" height="'+H+'"></canvas><div class="gm-hud"><button class="gm-exit" type="button" aria-label="Indietro">← Indietro</button><div class="gm-title"><small>'+(isMask?'Mascheratura':'Car detailing')+'</small><b>'+(isMask?'Mascheratura · livello '+(+which.slice(4)+1):which==='esterno'?'Lavaggio esterno a mano':'Pulizia degli interni')+'</b></div><div class="gm-bar"><i></i></div><span class="gm-pct">0%</span></div><div class="gm-tag">SCENA</div></div>'+
       '<aside class="gm-work"><div class="gw-label">PASSAGGI E STRUMENTI</div><div class="gw-steps"></div><div class="gw-tip"></div><div class="gw-body"></div></aside>';
     root.appendChild(ov); ov.classList.add('dfull');
     const work = ov.querySelector('.gm-work'); work.classList.add('open'); G2.addTab(work, ov);

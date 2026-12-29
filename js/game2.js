@@ -57,8 +57,9 @@
     const draw = ()=>{
       bg.innerHTML = '<div class="gm-dpi-card"><h2>🦺 Prima di iniziare: i DPI</h2><p>Tocca i dispositivi di protezione che indossi per questo lavoro.</p><div class="gm-dpi-grid">'+
         LAB.DPI.map(d=>'<button type="button" data-id="'+d.id+'" aria-pressed="'+chosen.has(d.id)+'"><i>'+LAB.icon(d.id)+'</i><span><b>'+esc(d.label)+'</b></span></button>').join('')+'</div>'+
-        '<p class="gm-dpi-msg"></p><button class="gm-go" type="button">INIZIA ▶</button></div>';
+        '<p class="gm-dpi-msg"></p><div class="gm-dpi-row"><button class="gm-dpi-back" type="button">← Indietro</button><button class="gm-go" type="button">INIZIA ▶</button></div></div>';
       bg.querySelectorAll('[data-id]').forEach(b=>b.onclick = ()=>{ const id = b.dataset.id; chosen.has(id) ? chosen.delete(id) : chosen.add(id); draw(); show(id); });
+      bg.querySelector('.gm-dpi-back').onclick = ()=>{ bg.remove(); };
       bg.querySelector('.gm-go').onclick = ()=>{
         const miss = req.filter(id=>!chosen.has(id)), msg = bg.querySelector('.gm-dpi-msg');
         if(miss.length){ msg.className = 'gm-dpi-msg bad'; msg.innerHTML = '<b>Ti manca:</b> '+miss.map(id=>esc(LAB.dpiById(id).label)).join(', ')+'.<br>'+esc(why(miss[0])); try{ LAB.logError && LAB.logError({station:stationId, code:'DPI', title:'DPI mancanti', msg:miss.join(','), penalty:5, key:'dpi'}); }catch(_){} return; }
@@ -129,7 +130,7 @@
     const {root, side, chip, car, renderSetup} = cx;
     root.classList.add('working'); side.hidden = true; chip.hidden = true; root.querySelector('.gm-hint').hidden = true;
     const hud = LAB.el('div','gm-hud');
-    hud.innerHTML = '<button class="gm-exit" type="button" aria-label="Esci">✕</button><div class="gm-title"><small>'+esc(o.sub||'')+'</small><b>'+esc(o.title||'')+'</b></div>'+
+    hud.innerHTML = '<button class="gm-exit" type="button" aria-label="Indietro">← Indietro</button><div class="gm-title"><small>'+esc(o.sub||'')+'</small><b>'+esc(o.title||'')+'</b></div>'+
       '<div class="gm-bar"><i></i></div><span class="gm-pct">0%</span>'+
       '<div class="gm-tools"><button type="button" data-m="work" aria-pressed="true">'+(o.workLabel||'🖐 Lavora')+'</button><button type="button" data-m="orbit" aria-pressed="false">✋ Gira</button><button type="button" class="gm-drawer-btn">🧰 Pannello</button></div>';
     const work = LAB.el('aside','gm-work');
