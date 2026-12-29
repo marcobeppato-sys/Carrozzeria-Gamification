@@ -14,9 +14,9 @@
   const EDGE0 = 0;
 
   /* ---------- il nastro si fa scorrere col dito lungo il percorso: troppo veloce e si strappa ---------- */
-  const LIMIT = {fine:.9, nastro:1.25, largo:1.4, foam:1.1, carta:1.3};   // m/s sul pezzo
+  const LIMIT = {fine:.6, nastro:.8, largo:.9, foam:.7, carta:.85};   // m/s sul pezzo
   const WIDTH = {fine:.016, nastro:.03, largo:.05, foam:.03, carta:.085};
-  const PEEL_LIMIT = .95;
+  const PEEL_LIMIT = .7;
   const rect = (t0,s0,t1,s1)=>[[t0,s0],[t1,s0],[t1,s1],[t0,s1],[t0,s0]];
   const line = (t0,s0,t1,s1)=>[[t0,s0],[t1,s1]];
   const curve = (p0,c,p1)=>{ const o = []; for(let k=0;k<=8;k++){ const u = k/8; o.push([(1-u)*(1-u)*p0[0]+2*u*(1-u)*c[0]+u*u*p1[0], (1-u)*(1-u)*p0[1]+2*u*(1-u)*c[1]+u*u*p1[1]]); } return o; };
@@ -67,10 +67,10 @@
         const list = ELEMS[part0] || [];
         const hb = w.box && (part0==='door' ? w.box('handle'+(left?'_l':'')) : part0==='rdoor' ? w.box('rhandle'+(left?'_l':'')) : null);
         if(hb){ let am = 1e9, aM = -1e9, bm = 1e9, bM = -1e9; for(const x of [hb.min[0],hb.max[0]]) for(const y of [hb.min[1],hb.max[1]]) for(const z of [hb.min[2],hb.max[2]]){ const [aa,bb] = ab({x,y,z}); am = Math.min(am,aa); aM = Math.max(aM,aa); bm = Math.min(bm,bb); bM = Math.max(bM,bb); }
-          const ha = (aM-am)/2+.03, hbb = Math.min((bM-bm)/2+.03, .09), ca = Math.min(a1-ha-.02, Math.max(a0+ha+.02, (am+aM)/2)), cb = Math.min(b1-hbb-.02, Math.max(b0+hbb+.02, (bm+bM)/2)); polys.push({abLoop:loop(ca, cb, ha, hbb), name:'Maniglia', ca, cb}); }
+          const ha = (aM-am)/2+.03, hbb = Math.min((bM-bm)/2+.03, .09), ca = Math.min(a1-ha-.02, Math.max(a0+ha+.02, (am+aM)/2)), cb = Math.min(b1-hbb-.02, Math.max(b0+hbb+.02, (bm+bM)/2)); polys.push({abLoop:loop(ca, cb, ha, hbb), name:'Maniglia', ca, cb}); const hs = surfAt(ca, cb); if(hs) extra.push(w.bolt({kind:'badge', point:[hs.point.x+hs.normal.x*.014, hs.point.y+hs.normal.y*.014, hs.point.z+hs.normal.z*.014], axis:[hs.normal.x, hs.normal.y, hs.normal.z], size:Math.max(.02, (ha-.03)*2/3.4), ring:false})); }
         list.forEach(e=>{ if((e.n==='Serratura') && !hb) return; const a = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').ca + .0) : NA(e.t), b = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').cb - .13) : NB(e.s);
           const sp = surfAt(a, b); if(!sp) return; const q = ab(sp.point);
-          extra.push(w.bolt({kind:e.k, point:[sp.point.x+sp.normal.x*.004, sp.point.y+sp.normal.y*.004, sp.point.z+sp.normal.z*.004], axis:[sp.normal.x, sp.normal.y, sp.normal.z], size:e.r/1.5, ring:false}));
+          extra.push(w.bolt({kind:e.k, point:[sp.point.x+sp.normal.x*.012, sp.point.y+sp.normal.y*.012, sp.point.z+sp.normal.z*.012], axis:[sp.normal.x, sp.normal.y, sp.normal.z], size:e.r*(e.k==='badge'?.75:1.15), ring:false}));
           polys.push({abLoop:loop(q[0], q[1], e.r+.03, e.r+.03), name:e.n, ca:q[0], cb:q[1], p:sp.point}); });
       }
       /* campioni del percorso */
@@ -95,8 +95,14 @@
       const total = samples.length || 1; let covered = 0, over = 0, fin = false, lastW = 0, last = null, strip = null, broken = null, fast = 0, torn = 0; const layers = {};
       const layerOf = k=>layers[k] || (layers[k] = w.dots(7000, COL[k]||COL.nastro, WIDTH[k]||.03));
       const say = (t, cls)=>{ const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb '+(cls||''); f.textContent = t; } };
-      const lay = (p, key)=>{ const sp = w.surface.apply(null, ab(p)) || null; const q = sp || {point:p, normal:{x:0,y:1,z:0}}; const L = layerOf(key), i = L.add(q.point, q.normal, .96); if(i>=0 && strip) strip.items.push({L, i, p:q.point.clone ? q.point.clone() : q.point});
-        const near = nearIdx(q.point, .045); if(near.length){ near.forEach(ix=>{ const s = samples[ix]; if(!s.cov){ s.cov = true; covered++; guide.setAlpha(s.g, 0); } }); } else { over++; warn.add(q.point, q.normal, .85, '#ff3b30'); } };
+      /* il nastro è una fascia che avanza uniforme lungo il percorso: non colora l'area sotto il dito */
+      const T = []; { let o = 0; stripsDef.forEach(seq=>{ T.push({a:o, n:seq.length, prog:-1, dir:1, done:false}); o += seq.length; }); }
+      const TOL = .12, OFF = .2; let actT = null, brokenT = null, offN = 0, lastOff = 0;
+      const headP = t=>samples[t.a+t.prog].p;
+      const lay = (t, i2, key)=>{ const sm = samples[i2], prev = t.prog>=0 ? samples[t.a+t.prog].p : null, L = layerOf(key);
+        const pts = []; if(prev && prev!==sm.p){ const dd = prev.distanceTo(sm.p), n = Math.max(1, Math.ceil(dd/.004)); for(let q=1;q<=n;q++) pts.push(prev.clone().lerp(sm.p, q/n)); } else pts.push(sm.p.clone());
+        pts.forEach(pp=>{ const ix = L.add(pp, sm.n, .97); if(ix>=0 && strip) strip.items.push({L, i:ix, p:pp}); });
+        if(!sm.cov){ sm.cov = true; covered++; guide.setAlpha(sm.g, 0); } };
       const tear = (p)=>{ broken = {p:p.clone()}; torn++; S.mistake('Nastro strappato: vai più piano. Premi sul punto rosso e riprendi da dove si è rotto.');
         const sp = w.surface.apply(null, ab(p)); if(sp){ broken.m = warn.add(sp.point, sp.normal, 1, '#ff3b30'); for(let k=0;k<9;k++){ const a = Math.random()*6.28, rr = .01+Math.random()*.02, s2 = w.surface.apply(null, [ab(p)[0]+Math.cos(a)*rr, ab(p)[1]+Math.sin(a)*rr]); if(s2) warn.add(s2.point, s2.normal, .9, '#ff7a6b'); } }
         say('Nastro strappato! Premi sul punto rosso e riprendi da lì.', 'bad'); };
@@ -104,17 +110,25 @@
         const now = performance.now(), dn = !e || e.type==='pointerdown';
         if(!cur){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima il nastro nel pannello (🧰 Pannello).'); S.panelOpen && S.panelOpen(); } return; }
         if(!okTools.includes(cur)){ if(now-lastW>1800){ lastW = now; S.mistake(WY[cur]||WHY); } return; }
-        const key2 = cur;
-        if(broken){ if(dn && broken.p.distanceTo(h.point)<.1){ if(broken.m!=null) warn.setAlpha(broken.m, 0); broken = null; last = null; fast = 0; say('Riprendi: fai scorrere piano il nastro.', 'ok'); } else return; }
-        if(dn || !last){ last = {p:h.point.clone(), t:now}; strip = {items:[], off:false}; strips.push(strip); lay(h.point, key2); return; }
-        const d = last.p.distanceTo(h.point), dt = now-last.t; if(d<.004) return; if(dt<=0) return;
+        const key2 = cur, P = h.point;
+        if(broken){ if(dn && broken.p.distanceTo(P)<.12){ if(broken.m!=null) warn.setAlpha(broken.m, 0); broken = null; actT = brokenT; strip = {items:[], off:false}; strips.push(strip); last = {p:P.clone(), t:now}; fast = 0; say('Riprendi: fai scorrere piano il nastro.', 'ok'); } return; }
+        if(dn || !actT){
+          let best = null, bd = .12;
+          T.forEach(t=>{ if(t.done) return; if(t.prog<0){ const d1 = samples[t.a].p.distanceTo(P), d2 = samples[t.a+t.n-1].p.distanceTo(P); if(d1<bd){ bd = d1; best = [t, 1, 0]; } if(d2<bd){ bd = d2; best = [t, -1, t.n-1]; } } else { const d = headP(t).distanceTo(P); if(d<bd){ bd = d; best = [t, t.dir, null]; } } });
+          if(best){ actT = best[0]; if(actT.prog<0){ actT.dir = best[1]; strip = {items:[], off:false}; strips.push(strip); lay(actT, actT.a+best[2], key2); actT.prog = best[2]; } else { strip = {items:[], off:false}; strips.push(strip); } last = {p:P.clone(), t:now}; fast = 0; offN = 0; }
+          else if(now-lastW>1600){ lastW = now; say('Appoggia il dito su un punto verde, all\'inizio della linea gialla.', 'bad'); }
+          return; }
+        const d = last.p.distanceTo(P), dt = now-last.t; if(d<.004 || dt<=0) return;
         const sp = d/dt*1000, lim = window.__tapeLimit || ((G2.easy&&!window.__hard) ? 99 : LIMIT[cur]||1.2);
-        if(sp>lim){ fast++; if(fast>=2){ tear(last.p); return; } } else fast = 0;
-        const n = Math.ceil(d/.005); for(let k=1;k<=n;k++){ const u = k/n; lay({x:last.p.x+(h.point.x-last.p.x)*u, y:last.p.y+(h.point.y-last.p.y)*u, z:last.p.z+(h.point.z-last.p.z)*u}, key2); }
-        last = {p:h.point.clone(), t:now};
-        if(over>=18){ over = 0; S.mistake('Il nastro è uscito dalla linea gialla: segui il percorso.'); }
+        if(sp>lim){ fast++; if(fast>=2){ tear(headP(actT)); brokenT = actT; actT = null; return; } } else fast = 0;
+        last = {p:P.clone(), t:now};
+        /* il nastro avanza fino al punto del percorso più vicino al dito (solo in avanti) */
+        let bi = -1, bd2 = 1e9; const t = actT;
+        for(let q=1;q<=40;q++){ const pr = t.prog+t.dir*q; if(pr<0 || pr>=t.n) break; const dd = samples[t.a+pr].p.distanceTo(P); if(dd<bd2){ bd2 = dd; bi = pr; } }
+        if(bi>=0 && bd2<TOL){ offN = 0; const dir = t.dir; for(let pr=t.prog+dir; dir>0 ? pr<=bi : pr>=bi; pr+=dir){ lay(t, t.a+pr, key2); t.prog = pr; }
+          if(t.prog===0 || t.prog===t.n-1){ t.done = true; actT = null; } }
+        else if(bd2>OFF){ offN++; if(offN>=8 && now-lastOff>2500){ offN = 0; lastOff = now; S.mistake('Sei troppo lontano dalla linea gialla: riporta il dito sul nastro e seguila.'); } } else offN = Math.max(0, offN-1);
         const p = covered/total; S.progress(p);
-        if(p>=.75 && p<.96 && !G2.easy){ const f = S.panel.querySelector('.gm-fb'); if(f && !f.dataset.gap){ f.dataset.gap = 1; f.className = 'gm-fb bad'; f.textContent = 'Segui tutta la linea: restano dei tratti gialli senza nastro.'; } }
         if(p>=((G2.easy&&!window.__hard)?.1:.96) && !fin){ fin = true; alive = false; S.setMove(null); guide.remove(); warn.remove(); starts.remove(); ui.remove(); extra.forEach(x=>{ try{ x.remove(); }catch(_){} }); const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb ok'; f.textContent = 'Fatto: '+what+' mascherato.'; } setTimeout(()=>S.next(), 700); }
       });
       if(window.__dbgOn){ window.__mk = {S, w, samples, strips, stripsDef, get covered(){ return covered; }, total, get torn(){ return torn; }, get broken(){ return broken; }, ab}; }
