@@ -1045,7 +1045,7 @@
         }
       };
 
-      let vtx = null, bnd = null; const ghosted = [], ghostLines = [];
+      let vtx = null, smp = null, bnd = null; const ghosted = [], ghostLines = [];
       cleanups.push(()=>{ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); ghostLines.splice(0).forEach(([m,l])=>{ m.remove(l); try{ l.geometry.dispose(); l.material.dispose(); }catch(_){} delete m.userData._edges; }); });
       const mkFastener = sp=>{
         const s = sp.size||.02, kind = sp.kind||'bolt', ax = sp.axis.clone().normalize();
@@ -1166,6 +1166,17 @@
               if(na) n.fromBufferAttribute(na, vi).applyMatrix3(nm).normalize(); else n.set(0,0,0);
               P.push(a.x,a.y,a.z); N.push(n.x,n.y,n.z); } });
           vtx = {P:new Float32Array(P), N:new Float32Array(N), n:P.length/3}; return vtx; },
+        samples(n){   // punti distribuiti in modo uniforme sulla superficie del pezzo (dentro i tagli): anche dove la mesh ha pochi vertici. Sempre uguali
+          if(smp) return smp; const T = [], cum = []; let tot = 0; const a = V(), b = V(), c = V(), e1 = V(), e2 = V(), nn = V();
+          meshesW.forEach(m=>{ m.updateWorldMatrix(true,false); const g = m.geometry, pa = g.attributes.position, ix = g.index, cnt = ix ? ix.count/3 : pa.count/3;
+            for(let t=0;t<cnt;t++){ a.fromBufferAttribute(pa, ix?ix.getX(t*3):t*3).applyMatrix4(m.matrixWorld); b.fromBufferAttribute(pa, ix?ix.getX(t*3+1):t*3+1).applyMatrix4(m.matrixWorld); c.fromBufferAttribute(pa, ix?ix.getX(t*3+2):t*3+2).applyMatrix4(m.matrixWorld);
+              nn.crossVectors(e1.subVectors(b,a), e2.subVectors(c,a)); const ar = nn.length()/2; if(ar<1e-8) continue; tot += ar; cum.push(tot); T.push([a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z]); } });
+          const P = []; let seed = 7; const rnd = ()=>(seed = (seed*16807)%2147483647)/2147483647, q = V();
+          for(let k=0;k<(n||40000) && T.length;k++){ const r = (k+rnd())/(n||40000)*tot; let lo = 0, hi = cum.length-1; while(lo<hi){ const md = (lo+hi)>>1; if(cum[md]<r) lo = md+1; else hi = md; }
+            const t = T[lo]; let u = rnd(), v = rnd(); if(u+v>1){ u = 1-u; v = 1-v; }
+            q.set(t[0]+u*(t[3]-t[0])+v*(t[6]-t[0]), t[1]+u*(t[4]-t[1])+v*(t[7]-t[1]), t[2]+u*(t[5]-t[2])+v*(t[8]-t[2]));
+            if(q.y>.09 && !clipPl.some(pl=>pl.distanceToPoint(q)<-1e-4)) P.push(q.x,q.y,q.z); }
+          smp = {P:new Float32Array(P), n:P.length/3}; return smp; },
         bounds(){   // ingombro del pezzo senza gli spuntoni: dal 1% al 99% dei vertici
           if(bnd) return bnd; const D = api2.verts(), lo = V(), hi = V();
           ['x','y','z'].forEach((k,ax)=>{ const arr = []; for(let i=0;i<D.n;i++) arr.push(D.P[i*3+ax]); arr.sort((p,q)=>p-q); lo[k] = arr[Math.floor(arr.length*.01)]||0; hi[k] = arr[Math.floor(arr.length*.99)]||0; });

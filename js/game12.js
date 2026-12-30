@@ -34,49 +34,49 @@
   }
 
   /* ---- dove stanno davvero i fissaggi ----
-     pts: [x, y, z, asse] come frazioni dell'ingombro del pezzo (lato destro: x=0 è l'esterno, y=1 il bordo alto, z=1 la parte anteriore).
+     pts: [x, y, z, asse]. Un numero è la frazione dell'ingombro del pezzo (lato destro: x=0 è l'esterno, y=1 il bordo alto, z=1 la parte anteriore);
+     'min'/'max' = sul bordo vero del pezzo in quella direzione (misurato sul modello di ogni auto); null = indifferente.
      assi: f avanti, b indietro, u su, d giù, o verso l'esterno, i verso l'interno, r destra, l sinistra */
   const g = (id, kind, tool, name, bag, color, ax, pts)=>({id, kind, tool, name, bag, color, ax, pts});
   const DOORLIKE = {
     screws:[
-      g('cer','bolt','b15','Bulloni delle cerniere','Cerniere M10','#ff9f0a','f',[[.45,.92,.96],[.45,.78,.96],[.45,.32,.96],[.45,.18,.96]]),
-      g('lim','bolt','b13','Bullone del limitatore','Limitatore M8','#30d158','f',[[.5,.55,.96]]),
-      g('man','torx','t25','Viti della maniglia','Maniglia T25','#64d2ff','b',[[.4,.8,.05],[.4,.66,.05]])],
-    clips:g('clm','clip','leva','Clip della modanatura','Clip modanatura','#bf5af2','o',[[.02,.93,.3],[.02,.93,.5],[.02,.93,.7]]),
-    conn:g('con','conn','mano','Connettori (alzacristallo e specchietto)','', '', 'f',[[.45,.66,.96],[.45,.5,.96]])};
+      g('cer','bolt','b15','Bulloni delle cerniere (bordo anteriore)','Cerniere M10','#ff9f0a','f',[[null,.82,'max'],[null,.69,'max'],[null,.3,'max'],[null,.17,'max']]),
+      g('lim','bolt','b13','Bullone del limitatore (tra le cerniere)','Limitatore M8','#30d158','f',[[null,.5,'max']]),
+      g('man','torx','t25','Vite della maniglia (bordo posteriore)','Maniglia T25','#64d2ff','b',[[null,.74,'min']])],
+    clips:g('clm','clip','leva','Clip della modanatura sotto il finestrino','Clip modanatura','#bf5af2','o',[['min','max',.25],['min','max',.5],['min','max',.75]]),
+    conn:g('con','conn','mano','Connettore del cablaggio (passacavo sul bordo anteriore)','','', 'f',[[null,.58,'max']])};
   const PLAN = {
     door:DOORLIKE, rdoor:DOORLIKE,
     fender:{screws:[
-      g('sup','bolt','b10','Bulloni superiori (sotto il cofano)','Parafango M6','#ff9f0a','u',[[.25,.97,.15],[.25,.97,.5],[.25,.97,.85]]),
-      g('ant','torx','t20','Viti anteriori (verso il paraurti)','Anteriori T20','#64d2ff','f',[[.3,.74,.98],[.3,.46,.98]]),
-      g('mon','bolt','b10','Bulloni del montante','Montante M6','#30d158','b',[[.3,.86,.03],[.3,.36,.03]]),
-      g('sot','screw','ph','Viti del sottoporta','Sottoporta','#ff453a','d',[[.3,.04,.12],[.3,.04,.5]])],
-      clips:g('clw','clip','leva','Clip del passaruota','Clip passaruota','#bf5af2','d',[[.12,.1,.3],[.12,.1,.55],[.12,.1,.8]]),
-      conn:g('con','conn','mano','Connettore dell\'indicatore laterale','','','i',[[.4,.8,.5]])},
+      g('sup','bolt','b10','Bulloni superiori (sotto il cofano)','Parafango M6','#ff9f0a','u',[[null,'max',.2],[null,'max',.5],[null,'max',.8]]),
+      g('ant','torx','t20','Viti anteriori (verso paraurti e faro)','Anteriori T20','#64d2ff','f',[[null,.86,'max'],[null,.7,'max']]),
+      g('mon','bolt','b10','Bulloni nel vano portiera (montante)','Montante M6','#30d158','b',[[null,.8,'min'],[null,.42,'min']]),
+      g('sot','bolt','b10','Bullone inferiore (dietro il sottoporta)','Inferiore M6','#ff453a','d',[[null,'min',.07]])],
+      clips:g('clw','clip','leva','Clip del passaruota (lungo l\'arco)','Clip passaruota','#bf5af2','d',[['min','min',.3],['min','min',.5],['min','min',.7]]),
+      conn:g('con','conn','mano','Connettore dell\'indicatore laterale','','','o',[['min',.72,.3]])},
     rear:{screws:[
-      g('arc','torx','t20','Viti del passaruota','Passaruota T20','#64d2ff','d',[[.2,.12,.35],[.2,.12,.5],[.2,.12,.65]]),
-      g('fan','bolt','b10','Viti del fanale','Fanale M6','#ff9f0a','b',[[.3,.74,.03],[.3,.6,.03]]),
-      g('sot','screw','ph','Viti del sottoporta','Sottoporta','#ff453a','d',[[.3,.04,.9],[.3,.04,.78]])],
-      clips:g('clm','clip','leva','Clip della modanatura','Clip modanatura','#bf5af2','o',[[.02,.92,.3],[.02,.92,.5],[.02,.92,.7]]),
-      conn:g('con','conn','mano','Connettore del fanale','','','b',[[.4,.75,.05]])},
+      g('arc','torx','t20','Viti del passaruota (lungo l\'arco)','Passaruota T20','#64d2ff','d',[['min','min',.35],['min','min',.5],['min','min',.65]]),
+      g('fan','bolt','b10','Viti del fanale','Fanale M6','#ff9f0a','b',[[null,.86,'min'],[null,.68,'min']]),
+      g('sot','screw','ph','Viti del sottoporta','Sottoporta','#ff453a','d',[[null,'min',.82],[null,'min',.95]])],
+      clips:g('clm','clip','leva','Clip della modanatura','Clip modanatura','#bf5af2','o',[['min','max',.3],['min','max',.5],['min','max',.7]]),
+      conn:g('con','conn','mano','Connettore del fanale','','','b',[[null,.77,'min']])},
     hood:{screws:[
-      g('cer','bolt','b13','Bulloni delle cerniere','Cerniere cofano M8','#ff9f0a','u',[[.06,.5,.05],[.06,.5,.14],[.94,.5,.05],[.94,.5,.14]]),
-      g('pun','bolt','b10','Fissaggio dei puntoni a gas','Puntoni M6','#30d158','u',[[.03,.5,.45],[.97,.5,.45]])],
-      clips:null, conn:g('con','conn','mano','Tubo e connettore del lavavetri','','','u',[[.5,.5,.1]])},
+      g('cer','bolt','b13','Bulloni delle cerniere (in fondo, vicino al parabrezza)','Cerniere cofano M8','#ff9f0a','u',[[.1,'max',.05],[.1,'max',.14],[.9,'max',.05],[.9,'max',.14]])],
+      clips:null, conn:g('con','conn','mano','Tubo del lavavetri','','','u',[[.3,'max',.06]])},
     roof:{screws:[
-      g('bar','torx','t25','Viti delle barre portatutto','Barre T25','#64d2ff','u',[[.06,.6,.2],[.06,.6,.8],[.94,.6,.2],[.94,.6,.8]]),
-      g('ant','nut','b10','Dado dell\'antenna','Antenna','#ff9f0a','u',[[.5,.6,.08]])],
-      clips:g('clr','clip','leva','Clip della modanatura del tetto','Clip modanatura','#bf5af2','o',[[.03,.5,.3,'r'],[.03,.5,.7,'r'],[.97,.5,.3,'l'],[.97,.5,.7,'l']]),
-      conn:g('con','conn','mano','Connettore della luce abitacolo','','','u',[[.5,.6,.5]])},
+      g('bar','torx','t25','Viti delle barre portatutto','Barre T25','#64d2ff','u',[[.08,'max',.2],[.08,'max',.8],[.92,'max',.2],[.92,'max',.8]]),
+      g('ant','nut','b10','Dado dell\'antenna','Antenna','#ff9f0a','u',[[.5,'max',.07]])],
+      clips:g('clr','clip','leva','Clip della modanatura del tetto','Clip modanatura','#bf5af2','u',[[.03,'max',.35],[.03,'max',.65],[.97,'max',.35],[.97,'max',.65]]),
+      conn:g('con','conn','mano','Connettore della luce abitacolo','','','u',[[.5,'max',.55]])},
     bumperF:{screws:[
-      g('sup','torx','t25','Viti superiori (sotto il cofano)','Superiori T25','#ff9f0a','u',[[.15,.96,.65],[.38,.96,.65],[.62,.96,.65],[.85,.96,.65]]),
-      g('arc','torx','t20','Viti dei passaruota','Passaruota T20','#64d2ff','r',[[.03,.55,.35,'r'],[.03,.42,.3,'r'],[.97,.55,.35,'l'],[.97,.42,.3,'l']]),
-      g('sot','screw','ph','Viti del sottoscocca','Sottoscocca','#ff453a','d',[[.2,.03,.5],[.5,.03,.5],[.8,.03,.5]])],
-      clips:g('clg','clip','leva','Clip della griglia','Clip griglia','#bf5af2','f',[[.3,.8,.98],[.5,.8,.98],[.7,.8,.98]]),
-      conn:g('con','conn','mano','Sensori di parcheggio e fendinebbia','','','f',[[.25,.35,.98],[.75,.35,.98],[.1,.45,.97],[.9,.45,.97]])},
+      g('sup','torx','t25','Viti superiori (sotto il cofano)','Superiori T25','#ff9f0a','u',[[.18,'max',null],[.39,'max',null],[.61,'max',null],[.82,'max',null]]),
+      g('arc','torx','t20','Viti agli angoli (nel passaruota)','Passaruota T20','#64d2ff','r',[[.03,.66,'min','r'],[.03,.4,'min','r'],[.97,.66,'min','l'],[.97,.4,'min','l']]),
+      g('sot','screw','ph','Viti del sottoscocca (bordo basso)','Sottoscocca','#ff453a','d',[[.2,'min',null],[.5,'min',null],[.8,'min',null]])],
+      clips:g('clg','clip','leva','Clip della griglia','Clip griglia','#bf5af2','f',[[.38,.8,'max'],[.5,.8,'max'],[.62,.8,'max']]),
+      conn:g('con','conn','mano','Sensori di parcheggio e fendinebbia','','','f',[[.25,.35,'max'],[.75,.35,'max'],[.12,.45,'max'],[.88,.45,'max']])},
   };
   { const m = JSON.parse(JSON.stringify(PLAN.bumperF)), flip = a=>({f:'b',b:'f'}[a]||a);
-    const mg = x=>{ if(!x) return x; x.pts = x.pts.map(p=>[p[0],p[1],1-p[2],p[3]?flip(p[3]):undefined].filter(v=>v!==undefined)); x.ax = flip(x.ax); return x; };
+    const mg = x=>{ if(!x) return x; x.pts = x.pts.map(p=>{ const z = p[2]==null ? null : p[2]==='min' ? 'max' : p[2]==='max' ? 'min' : 1-p[2], q = [p[0],p[1],z]; if(p[3]) q.push(flip(p[3])); return q; }); x.ax = flip(x.ax); return x; };
     m.screws.forEach(mg); mg(m.clips); mg(m.conn); m.clips.name = 'Clip del rivestimento'; m.clips.bag = 'Clip rivestimento'; m.conn.name = 'Sensori di parcheggio e luci'; PLAN.bumperR = m; }
   const CENTER = {hood:[0,0,1], roof:[0,0,1], bumperF:[0,0,1], bumperR:[0,0,-1]};
   const AXN = {f:[0,0,1], b:[0,0,-1], u:[0,1,0], d:[0,-1,0], r:[-1,0,0], l:[1,0,0]};
@@ -99,6 +99,33 @@
     return '<svg viewBox="0 0 60 70" width="56" height="64" aria-hidden="true"><path d="M8 12h44l4 50a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#cfe6ff22" stroke="'+color+'" stroke-width="2.4"/><path d="M8 20h44" stroke="'+color+'" stroke-width="2.4" stroke-dasharray="3 3"/><rect x="8" y="6" width="44" height="6" rx="2" fill="'+color+'" opacity=".85"/></svg>';
   }
 
+  /* posizioni dei fissaggi sul pezzo di questa auto: si cercano sui punti veri del modello */
+  function resolveOn(W, gp, part0, left){
+    const sgn = left ? 1 : -1, dirOf = a=>a==='o' ? [sgn,0,0] : a==='i' ? [-sgn,0,0] : AXN[a];
+    const B = W.bounds(), lo = B.min, ext = [0,1,2].map(k=>B.max[k]-lo[k]), D = W.samples(), mirror = left && !CENTER[part0], out = [];
+    gp.pts.forEach(p=>{
+      const spec = [p[0],p[1],p[2]];
+      if(mirror && spec[0]!=null) spec[0] = spec[0]==='min' ? 'max' : spec[0]==='max' ? 'min' : 1-spec[0];
+      const ax = dirOf(p[3] || gp.ax), want = spec.map((v,k)=>typeof v==='number' ? lo[k]+v*ext[k] : null);
+      let c = [];
+      for(let tol=.035; !c.length && tol<.5; tol*=1.6)
+        for(let i=0;i<D.n;i++){ let ok = true;
+          for(let k=0;k<3;k++) if(want[k]!=null && Math.abs(D.P[i*3+k]-want[k]) > Math.max(.02, tol*ext[k])){ ok = false; break; }
+          if(ok) c.push(i); }
+      if(!c.length) return;
+      /* prima il bordo richiesto (l'ultima direzione è quella lungo cui si guarda la vite), poi gli altri */
+      const axK = ax.map(Math.abs).indexOf(1), ks = [0,1,2].filter(k=>typeof spec[k]==='string').sort((a,b)=>(a===axK)-(b===axK));
+      ks.forEach((k,n)=>{ const s = spec[k]==='max' ? 1 : -1; c.sort((i,j)=>s*(D.P[i*3+k]-D.P[j*3+k]));
+        const top = D.P[c[Math.floor((c.length-1)*.98)]*3+k]; c = c.filter(i=>s*(D.P[i*3+k]-top)>=-(n<ks.length-1 ? .035 : .01)); });
+      /* tra i rimasti, quello più vicino al punto medio: la vite resta al suo posto lungo il bordo */
+      const mid = [0,1,2].map(k=>want[k]!=null ? want[k] : c.reduce((a,i)=>a+D.P[i*3+k],0)/c.length);
+      let best = c[0], bd = 1e9; c.forEach(i=>{ const d = Math.hypot(D.P[i*3]-mid[0], D.P[i*3+1]-mid[1], D.P[i*3+2]-mid[2]); if(d<bd){ bd = d; best = i; } });
+      out.push({point:V.add([D.P[best*3],D.P[best*3+1],D.P[best*3+2]], ax, .006), axis:ax});
+    });
+    return out;
+  }
+  G2.smDebug = {PLAN, resolveOn};
+
   G2.playDisassembly = function(cx, part, lvInfo, hooks){
     const lvl = (hooks && hooks.lvl) | 0, part0 = part.replace(/_l$/,''), left = /_l$/.test(part), sgn = left ? 1 : -1, PL = PLAN[part0] || PLAN.door;
     const bagState = {};   // id sacchetto -> {name,color,tot,in}
@@ -109,18 +136,7 @@
     let offVec = OFFV[part0] || [1.2,0,0]; offVec = part0==='door'||part0==='rdoor'||part0==='fender'||part0==='rear' ? [sgn*offVec[0], offVec[1], offVec[2]] : offVec;
     const camFor = (axis, ctr, spread)=>{ const a = V.norm(V.add(axis, aux(), .85)); return {dir:V.norm([a[0], a[1]+.25, a[2]]), dist:1.1+spread*1.9, tgt:ctr}; };
 
-    /* posizioni reali dei fissaggi sul pezzo */
-    function resolve(W, gp){
-      const B = W.bounds(), lo = B.min, hi = B.max, sideMirror = left && !CENTER[part0], out = [];
-      gp.pts.forEach(p=>{
-        const fx = sideMirror ? 1-p[0] : p[0];
-        const P = [lo[0]+fx*(hi[0]-lo[0]), lo[1]+p[1]*(hi[1]-lo[1]), lo[2]+p[2]*(hi[2]-lo[2])];
-        let ax = p[3] ? dirOf(p[3]) : dirOf(gp.ax);
-        const n = W.near(P, ax); if(!n) return;
-        out.push({point:V.add(n.point, ax, .004), axis:ax});
-      });
-      return out;
-    }
+    const resolve = (W, gp)=>resolveOn(W, gp, part0, left);
     const ctrOf = a=>{ const c = [0,0,0]; a.forEach(p=>{ c[0] += p.point[0]; c[1] += p.point[1]; c[2] += p.point[2]; }); return c.map(v=>v/(a.length||1)); };
     const spreadOf = (a, c)=>a.reduce((m,p)=>Math.max(m, V.len(V.add(p.point, c, -1))), 0);
 
@@ -317,9 +333,9 @@
     if(lvl===2 && /^r?door$/.test(part0)) steps.push(WINDOW);
     steps.push(OFF, TIDY);
 
-    return G2.shell(cx, {pool:'smontaggio', nq:6, title:LAB.viewer3d.heroName(part), sub:'Smontaggio · '+lvInfo.n, workLabel:'🔧 Smonta', part, zoom:part0==='hood'||part0==='roof'||part0==='bumperF'||part0==='bumperR' ? 1.5 : 1.8, context:true,
+    return G2.shell(cx, {pool:'smontaggio', nq:6, title:LAB.viewer3d.heroName(part), sub:'Smontaggio · '+lvInfo.n, workLabel:'🔧 Smonta', part, clip:LAB.clipFor ? LAB.clipFor(part0) : null, zoom:part0==='hood'||part0==='roof'||part0==='bumperF'||part0==='bumperR' ? 1.5 : 1.8, context:true,
       also: part0==='door' ? ['handle'+(left?'_l':'')] : part0==='rdoor' ? ['rhandle'+(left?'_l':'')] : [], steps, paint:{...cx.paint},
-      review:async S=>{ const w = await S.rework({part, context:true, zoom:part0==='door'||part0==='rdoor'||part0==='fender'||part0==='rear' ? 2.6 : 2.3, also: part0==='door' ? ['handle'+(left?'_l':'')] : part0==='rdoor' ? ['rhandle'+(left?'_l':'')] : []}); if(w){ w.clip(true); await w.detach(offVec, 10); const b = w.bounds(), c = [(b.min[0]+b.max[0])/2,(b.min[1]+b.max[1])/2,(b.min[2]+b.max[2])/2]; await w.view(V.norm(V.add(aux(), [0,.35,0])), 3.8+V.len(offVec)*.6, V.add(c, offVec, .5), 10); } },
+      review:async S=>{ const w = await S.rework({part, context:true, clip:LAB.clipFor ? LAB.clipFor(part0) : null, zoom:part0==='door'||part0==='rdoor'||part0==='fender'||part0==='rear' ? 2.6 : 2.3, also: part0==='door' ? ['handle'+(left?'_l':'')] : part0==='rdoor' ? ['rhandle'+(left?'_l':'')] : []}); if(w){ w.clip(true); await w.detach(offVec, 10); const b = w.bounds(), c = [(b.min[0]+b.max[0])/2,(b.min[1]+b.max[1])/2,(b.min[2]+b.max[2])/2]; await w.view(V.norm(V.add(aux(), [0,.35,0])), 3.8+V.len(offVec)*.6, V.add(c, offVec, .5), 10); } },
       onFinish:(stars)=>{ hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
   };
 })();
