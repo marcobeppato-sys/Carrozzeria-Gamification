@@ -48,9 +48,10 @@
       const b = edge ? (a<-.55*ext.u ? rnd(-.7,.7)*ext.v : side*rnd(.55,.75)*ext.v) : rnd(-.5,.5)*ext.v;
       const sp = (o.glass && G2.glassPick) ? G2.glassPick(w, o.where) : w.surface(a, b); if(!sp) continue;
       if(T.some(t=>t.sp.point.distanceTo(sp.point)<.16)) continue;
-      T.push({a, b, sp, g:[], d:[], acc:0, last:null, done:false}); }
+      let aa = a, bb = b; if(o.glass){ const d0 = sp.point.clone().sub(w.frame.center); aa = d0.dot(w.frame.u); bb = d0.dot(w.frame.v); }
+      T.push({a:aa, b:bb, sp, g:[], d:[], acc:0, last:null, done:false}); }
     const r = o.kind==='screw' ? .03 : .024;
-    T.forEach(t=>{ for(let q=0;q<14;q++){ const an = q/14*Math.PI*2, sp = q===13 ? t.sp : (w.surface(t.a+Math.cos(an)*r*1.15, t.b+Math.sin(an)*r*1.15) || t.sp);
+    T.forEach(t=>{ for(let q=0;q<14;q++){ const an = q/14*Math.PI*2, sp = q===13 ? t.sp : ((o.glass && w.surfaceOf ? (w.surfaceOf(t.a+Math.cos(an)*r*1.15, t.b+Math.sin(an)*r*1.15,'windshield') || w.surfaceOf(t.a+Math.cos(an)*r*1.15, t.b+Math.sin(an)*r*1.15,'rearwindow')) : w.surface(t.a+Math.cos(an)*r*1.15, t.b+Math.sin(an)*r*1.15)) || t.sp);
         const gi = guide.add(sp.point, sp.normal, .9), di = done.add(sp.point, sp.normal, 0); if(gi>=0) t.g.push(gi); if(di>=0) t.d.push(di); } });
     /* assi locali per misurare l'angolo del dito attorno alla vite */
     T.forEach(t=>{ const n = t.sp.normal.clone(), ax = Math.abs(n.x)<.9 ? n.clone().set(1,0,0) : n.clone().set(0,1,0); t.t1 = ax.sub(n.clone().multiplyScalar(ax.dot(n))).normalize(); t.t2 = n.clone().cross(t.t1).normalize(); });

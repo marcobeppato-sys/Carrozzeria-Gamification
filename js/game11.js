@@ -177,20 +177,21 @@
         FIX = sp2(6, .5); if(FIX.length<4) FIX = sp2(5, .3); if(FIX.length<3) FIX = sp2(4, .15); if(!FIX.length) FIX = vis.slice(0,3);
         FIX.forEach(f=>{ f.g = fixG.add(f.sp.point, f.sp.normal, .95); f.d = fixD.add(f.sp.point, f.sp.normal, 0); f.fixed = false; }); if(window.__glS) window.__glS.FIX = FIX; };
       let phase = 0, laid = 0, fixed = 0, fin = false, holding = null, hT = 0, hInt = 0, lastW = 0, hi = -1;
-      const HOLD = easy() ? 300 : 1000, R = .2, needLay = Math.max(8, Math.floor(items.length*(easy() ? .3 : .5)));
+      const HOLD = easy() ? 300 : 1000, R = .2, needLay = Math.max(8, Math.floor(items.length*(easy() ? .3 : .7)));
+      const uOf = t=>t.sp.point.clone().sub(w.frame.center).dot(w.frame.u), uAll = items.map(uOf), uMin = Math.min(...uAll), uMax = Math.max(...uAll); let lMin = 1e9, lMax = -1e9;
       const upd = ()=>{ if(phase===1) countEl.textContent = 'Telo steso: '+Math.min(100, Math.round(laid/needLay*100))+'%'; else if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length; S.progress(phase<2 ? .5*Math.min(1, laid/needLay) : .5+.5*fixed/FIX.length); };
       const cancelHold = ()=>{ if(!holding) return; clearInterval(hInt); holding = null; if(hi>=0){ hold.setAlpha(hi, 0); hi = -1; } if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length+' · tieni premuto più a lungo'; };
       window.addEventListener('pointerup', cancelHold, true); window.addEventListener('pointercancel', cancelHold, true);
       const cleanup = ()=>{ window.removeEventListener('pointerup', cancelHold, true); window.removeEventListener('pointercancel', cancelHold, true); clearInterval(hInt); };
       S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ if(phase>0) return; const id = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
-        if(id==='telo'){ phase = 1; fb.className = 'gm-fb ok'; fb.textContent = 'Telo giusto.'; note.innerHTML = '<b>1 · Stendi il telo:</b> passa il dito su plancia e sedili. Il telo si vede come una <b>pellicola trasparente</b>.'; upd(); }
+        if(id==='telo'){ phase = 1; fb.className = 'gm-fb ok'; fb.textContent = 'Telo giusto.'; note.innerHTML = '<b>1 · Stendi il telo:</b> passa il dito su plancia e sedili, <b>da una parte all\'altra</b> dell\'auto. Il telo si vede come una <b>pellicola trasparente</b>.'; upd(); }
         else { const m = WHY[id]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
       S.setMove((h, e)=>{
         if(fin) return; const now = performance.now(), dn = !e || e.type==='pointerdown';
         if(phase===0){ if(dn && now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima la protezione nel pannello (🧰 Pannello).'); } return; }
         if(phase===1){
-          let ch = false; items.forEach(t=>{ const d = t.sp.point.distanceTo(h.point); if(d < .07) t.seen = true; if(!t.laid && d < R){ t.laid = true; laid++; sheet.setAlpha(t.i, .2); ch = true; } });
-          if(ch){ upd(); if(laid>=needLay){ phase = 2; fin = true; S.setMove(null); items.forEach(t=>{ t.laid = true; sheet.setAlpha(t.i, .34); }); S.progress(1); countEl.textContent = 'Telo steso: 100%'; fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } }
+          let ch = false; items.forEach(t=>{ const d = t.sp.point.distanceTo(h.point); if(d < .07) t.seen = true; if(!t.laid && d < R){ t.laid = true; laid++; sheet.setAlpha(t.i, .2); ch = true; const uu = uOf(t); lMin = Math.min(lMin,uu); lMax = Math.max(lMax,uu); } });
+          if(ch){ upd(); if(laid>=needLay && (easy() || lMax-lMin >= .8*(uMax-uMin))){ phase = 2; fin = true; S.setMove(null); items.forEach(t=>{ t.laid = true; sheet.setAlpha(t.i, .34); }); S.progress(1); countEl.textContent = 'Telo steso: 100%'; fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } }
           return; }
         /* fase 2: pressione prolungata */
         if(dn){ const f = FIX.filter(x=>!x.fixed).sort((p,q)=>p.sp.point.distanceTo(h.point)-q.sp.point.distanceTo(h.point))[0];
