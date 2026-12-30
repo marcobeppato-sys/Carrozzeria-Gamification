@@ -1,25 +1,29 @@
 /* ===== GAME 11: CAMBIO CRISTALLI 3D (parabrezza e lunotto) =====
-   Fasi: protezioni, smontaggio accessori, sensori, ago e filo, ventose, raschiatura, pulizia, primer, cordolo, posa, rimontaggio, ADAS, prova e consegna. */
+   Fasi: protezioni, accessori, taglio del vetro vecchio, pulizia flangia, primer, cordolo di colla, posa, controlli e consegna. */
 (function(){
   const LAB = window.LAB, G2 = LAB.g2, K = G2.stepKit, esc = K.esc;
   const easy = ()=>!!G2.easy;
 
   /* ---- passo che si compie seguendo con il dito tutto il bordo del vetro ---- */
   /* bordo vero del vetro: si campiona il pezzo a griglia, si prende la zona connessa al centro (senza pezzetti staccati) e se ne segue il contorno */
-  /* bordo del vetro: si campiona solo il pezzo del vetro e se ne prende l'inviluppo (il vetro è convesso: viene pulito e senza punte) */
   const glassOutline = w=>{
-    const ext = w.frame.ext, c = w.frame.center, U = w.frame.u, V = w.frame.v, G = 72, hits = [];
-    for(let i=0;i<=G;i++) for(let j=0;j<=G;j++){ const sp = w.surfaceOf((-1.05+2.1*i/G)*ext.u, (-1.05+2.1*j/G)*ext.v, w.__part); if(sp){ const d = sp.point.clone().sub(c); hits.push({sp, a:d.dot(U), b:d.dot(V)}); } }
-    if(hits.length<3){ w.__inner = []; return (w.__outl = []); }
-    hits.sort((p,q)=>p.a-q.a || p.b-q.b);
-    const cross = (o,p,q)=>(p.a-o.a)*(q.b-o.b)-(p.b-o.b)*(q.a-o.a);
-    const half = L=>{ const h = []; L.forEach(q=>{ while(h.length>1 && cross(h[h.length-2], h[h.length-1], q)<=0) h.pop(); h.push(q); }); h.pop(); return h; };
-    const hull = half(hits).concat(half(hits.slice().reverse()));
-    const out = [];
-    hull.forEach((p,i)=>{ const q = hull[(i+1)%hull.length], n = Math.max(1, Math.round(Math.hypot(q.a-p.a, q.b-p.b)/.05));
-      for(let k=0;k<n;k++){ const a = p.a+(q.a-p.a)*k/n, b = p.b+(q.b-p.b)*k/n;
-        out.push(w.surfaceOf(a*.985, b*.985, w.__part) || (k<n/2 ? p.sp : q.sp)); } });
-    w.__inner = hits.filter((_,i)=>i%5===0).map(h=>h.sp); w.__outl = out; return out;
+    const ext = w.frame.ext, GX = 48, GY = 32, grid = [], key = (i,j)=>i*100+j;
+    for(let i=0;i<=GX;i++){ grid[i] = []; for(let j=0;j<=GY;j++){ grid[i][j] = w.surface((-1.15+2.3*i/GX)*ext.u, (-1.15+2.3*j/GY)*ext.v) || null; } }
+    let si = -1, sj = -1, best = 1e9;
+    for(let i=0;i<=GX;i++) for(let j=0;j<=GY;j++) if(grid[i][j]){ const d = Math.hypot(i-GX/2, (j-GY/2)*1.4); if(d<best){ best = d; si = i; sj = j; } }
+    if(si<0) return [];
+    const comp = new Set([key(si,sj)]), q = [[si,sj]];
+    while(q.length){ const [i,j] = q.pop(); [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,-1],[1,-1],[-1,1]].forEach(([di,dj])=>{ const a = i+di, b = j+dj; if(a<0||b<0||a>GX||b>GY||!grid[a][b]||comp.has(key(a,b))) return; comp.add(key(a,b)); q.push([a,b]); }); }
+    const cells = [...comp].map(k=>[Math.floor(k/100), k%100]);
+    const cx = cells.reduce((s,c)=>s+c[0],0)/cells.length, cy = cells.reduce((s,c)=>s+c[1],0)/cells.length;
+    const edge = cells.filter(([i,j])=>[[1,0],[-1,0],[0,1],[0,-1]].some(([di,dj])=>!comp.has(key(i+di,j+dj))));
+    const bins = edge.map(([i,j])=>({i, j, ang:Math.atan2((j-cy)*1.4, i-cx)})).sort((p,q)=>p.ang-q.ang);
+    const picked = []; bins.forEach(c=>{ const l = picked[picked.length-1]; if(!l || Math.hypot(c.i-l.i, c.j-l.j)>=1.6) picked.push(c); });
+    bins.length = 0; picked.forEach(c=>bins.push(c));
+    const eset = new Set(edge.map(([i,j])=>key(i,j)));
+    w.__inner = cells.filter(([i,j])=>!eset.has(key(i,j)) && [[2,0],[-2,0],[0,2],[0,-2]].every(([di,dj])=>comp.has(key(i+di,j+dj)))).map(([i,j])=>grid[i][j]).filter(Boolean);
+    const outl = bins.map(({i,j})=>{ const dx = cx-i, dy = cy-j, L = Math.hypot(dx,dy)||1, a = Math.round(i+dx/L*1.2), b = Math.round(j+dy/L*1.2); return (comp.has(key(a,b)) && grid[a][b]) || grid[i][j]; });
+    w.__outl = outl; return outl;
   };
   G2.glassPick = (w, mode)=>{
     if(!w.__outl) glassOutline(w);
@@ -32,268 +36,134 @@
     if(L && L.length && (mode==='top' || mode==='bottom')){ const vs = L.map(vOf), mid = (Math.max(...vs)+Math.min(...vs))/2, f = L.filter((_,i)=>mode==='top' ? vs[i]>mid : vs[i]<mid); if(f.length) L = f; }
     return L && L.length ? L[Math.floor(Math.random()*L.length)] : null; };
 
-  /* ---------- disegno sopra il 3D: pezzi veri che seguono il vetro anche quando lo si gira ---------- */
-  const shuffle = K.shuffle;
-  const NS = 'http://www.w3.org/2000/svg';
-  const sv = (tag, at, par)=>{ const e = document.createElementNS(NS, tag); for(const k in at) e.setAttribute(k, at[k]); if(par) par.appendChild(e); return e; };
-
-  /* bordo liscio e chiuso, a passo costante */
-  const smoothLoop = P=>{
-    const n = P.length, A = P;
-    const len = [0]; for(let i=1;i<=n;i++) len.push(len[i-1]+A[i%n].point.distanceTo(A[i-1].point));
-    const N = 160, out = []; let k = 0;
-    for(let i=0;i<N;i++){ const d = len[n]*i/N; while(len[k+1]<d) k++; const f = (d-len[k])/((len[k+1]-len[k])||1);
-      out.push({point:A[k].point.clone().lerp(A[(k+1)%n].point, f), normal:A[k].normal}); }
-    return out;
-  };
-
-  const makeScene = (S, rear)=>{
-    const w = S.w; if(w.__sc) return w.__sc;
-    glassOutline(w);
-    const loop = smoothLoop(w.__outl), inner = w.__inner;
-    const xs = loop.map(p=>p.point.x), ys = loop.map(p=>p.point.y);
-    const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-    /* punto del vetro: x da -1 (un lato) a 1 (altro lato), h da 0 (in basso) a 1 (in alto) */
-    const at = (x, h)=>{ const tx = (x0+x1)/2 + x*(x1-x0)/2, ty = y0 + h*(y1-y0); let best = null, bd = 1e9;
-      inner.concat(loop).forEach(p=>{ const d = Math.hypot((p.point.x-tx)/(x1-x0), (p.point.y-ty)/(y1-y0)); if(d<bd){ bd = d; best = p; } }); return best.point; };
-    const host = w.canvas.parentNode, root = w.canvas.closest('.gm-root') || document.body;
-    const svg = sv('svg', {class:'gm-glass'}); svg.style.cssText = 'position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;overflow:visible;z-index:3';
-    host.appendChild(svg);
-    const layers = [];
-    const sc = {w, loop, at, svg, rear,
-      pr(p){ const q = w.project(p), r = svg.getBoundingClientRect(); return [q.x-r.left, q.y-r.top]; },
-      center(){ const P = loop.map(p=>sc.pr(p.point)); return [P.reduce((s,p)=>s+p[0],0)/P.length, P.reduce((s,p)=>s+p[1],0)/P.length]; },
-      /* ogni livello è un gruppo ridisegnato a ogni fotogramma */
-      add(draw){ const g = sv('g', {}, svg), L = {g, draw, remove(){ const i = layers.indexOf(L); if(i>=0) layers.splice(i,1); g.remove(); }}; layers.push(L); return L; },
-      path(ix, closed){ return ix.map((i,k)=>{ const p = sc.pr(loop[i%loop.length].point); return (k?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1); }).join('')+(closed?'Z':''); },
-      kill(){ alive = false; svg.remove(); }};
-    let alive = true;
-    const tick = ()=>{ if(!alive) return; if(!svg.isConnected || !w.canvas.isConnected || (root!==document.body && !root.querySelector('.gm-hud'))){ sc.kill(); return; }
-      layers.forEach(L=>{ L.g.textContent = ''; L.draw(L.g); }); requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-    w.__sc = sc; return sc;
-  };
-
-  const line = (g, d, color, width, extra)=>sv('path', Object.assign({d, fill:'none', stroke:color, 'stroke-width':width, 'stroke-linecap':'round', 'stroke-linejoin':'round'}, extra||{}), g);
-  const seg = (g, a, b, color, width)=>line(g, 'M'+a[0]+' '+a[1]+'L'+b[0]+' '+b[1], color, width);
-  const dot = (g, p, r, fill, extra)=>sv('circle', Object.assign({cx:p[0], cy:p[1], r, fill}, extra||{}), g);
-  const label = (g, p, t)=>{ const e = sv('text', {x:p[0], y:p[1], 'text-anchor':'middle', 'font-size':13, 'font-weight':700, fill:'#fff', stroke:'#111', 'stroke-width':3, 'paint-order':'stroke'}, g); e.textContent = t; };
-  const range = (a, b)=>Array.from({length:b-a+1}, (_,i)=>a+i);
-
-  /* bordo vero del vetro in 3D: punti appoggiati sulla cornice, segue l'auto (niente sagome disegnate) */
-  const ring3d = (sc, color, size, alpha)=>{ const D = sc.w.dots(sc.loop.length+4, color, size), ix = sc.loop.map(p=>D.add(p.point, p.normal, alpha)); sc.w.redraw();
-    return {set(i, a){ D.setAlpha(ix[((i%ix.length)+ix.length)%ix.length], a); sc.w.redraw(); }, remove(){ D.remove(); sc.w.redraw(); }}; };
-
-  /* ---------- accessori del vetro, visibili sul pezzo ---------- */
-  const makeParts = sc=>{
-    if(sc.parts) return sc.parts;
-    const {at, pr, rear, loop} = sc, P = {};
-    const item = (id, name, anchor, draw)=>{ const it = {id, name, anchor, off:false};
-      it.layer = sc.add(g=>{ if(it.off) return; draw(g, pr); }); P[id] = it; return it; };
-    /* guarnizione e modanature: sono quelle vere dell'auto, si toccano i punti gialli sul bordo */
-    const ys = loop.map(p=>p.point.y), top = ys.indexOf(Math.max(...ys)), n = loop.length, q = Math.round(n/4);
-    ['Guarnizione superiore','Modanatura laterale','Guarnizione inferiore','Modanatura laterale'].forEach((name,k)=>item('g'+k, name, loop[(top+k*q)%n].point, ()=>{}));
-    const wiper = (id, name, base, mid, a, b)=>item(id, name, at(mid[0],mid[1]), g=>{
-      const B = pr(at(base[0],base[1])), M = pr(at(mid[0],mid[1])), A = pr(at(a[0],a[1])), C = pr(at(b[0],b[1]));
-      seg(g, B, M, '#111316', 7); seg(g, B, M, '#4a4f57', 2); seg(g, A, C, '#08090a', 9); seg(g, A, C, '#8b9199', 2); dot(g, B, 8, '#23272e', {stroke:'#cfd4da','stroke-width':2}); });
-    if(rear) wiper('w1', 'Tergilunotto', [0,.04], [.2,.22], [-.15,.2], [.62,.26]);
-    else { wiper('w1', 'Tergicristallo lato guida', [-.62,.02], [-.34,.2], [-.72,.13], [-.02,.27]);
-           wiper('w2', 'Tergicristallo lato passeggero', [.14,.02], [.42,.2], [.04,.13], [.74,.27]); }
-    if(!rear) item('mirror', 'Specchietto retrovisore', at(0,.78), g=>{ const p = pr(at(0,.78)), t = pr(at(0,.93));
-      seg(g, t, p, '#16181c', 6); sv('rect', {x:p[0]-27, y:p[1]-9, width:54, height:20, rx:9, fill:'#1d2025', stroke:'#d9dde2', 'stroke-width':2}, g);
-      sv('rect', {x:p[0]-20, y:p[1]-5, width:40, height:11, rx:5, fill:'#8fc7ea'}, g); });
-    sc.parts = P; return P;
-  };
-  const makeSensors = sc=>{
-    if(sc.sensors) return sc.sensors;
-    const {at, pr, rear} = sc;
-    const list = rear ? [['def1','Connettore sbrinatore sinistro',-.8,.5,'⚡','#ff8a1a'],['def2','Connettore sbrinatore destro',.8,.5,'⚡','#ff8a1a'],['ant','Antenna nel lunotto',.35,.86,'📡','#2f6fd6']]
-      : [['rain','Sensore pioggia',-.3,.86,'🌧️','#2f6fd6'],['lux','Sensore luce',.3,.86,'💡','#e0a100'],['cam','Telecamera ADAS',0,.93,'📷','#d23b3b']];
-    if(rear) sc.add(g=>{ if(sc.noGlass) return; for(let k=0;k<5;k++){ const h = .26+k*.12; line(g, 'M'+[-.72,-.36,0,.36,.72].map(x=>pr(at(x,h)).join(' ')).join('L'), '#ff8a1a', 1.6, {opacity:.75}); } });
-    sc.sensors = list.map(([id,name,x,h,ic,col])=>{ const s = {id, name, anchor:at(x,h), off:false};
-      s.layer = sc.add(g=>{ if(s.off) return; const p = pr(s.anchor); dot(g, p, 13, col, {stroke:'#fff','stroke-width':2}); const t = sv('text', {x:p[0], y:p[1]+5, 'text-anchor':'middle', 'font-size':13}, g); t.textContent = ic; }); return s; });
-    return sc.sensors;
-  };
-
-  const toolsHtml = tools=>'<div class="det-tools">'+tools.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div>';
-  const panel = (S, tools, note)=>{ S.html((tools ? '<h3>Cosa usi?</h3>'+toolsHtml(shuffle(tools)) : '')+'<p class="gm-note">'+note+'</p><p class="gm-count"></p><p class="gm-fb"></p>');
-    return {count:S.panel.querySelector('.gm-count'), fb:S.panel.querySelector('.gm-fb'), note:S.panel.querySelector('.gm-note')}; };
-  /* scelta dell'attrezzo: il primo dell'elenco è quello giusto */
-  const chooser = (S, tools, why, ui, onOk)=>{ const good = tools[0][0]; let cur = null;
+  const traceStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
+    const w = S.w, ext = w.frame.ext; let cur = null, lastW = 0;
+    S.html('<h3>Cosa usi?</h3><div class="det-tools">'+o.tools.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-count"></p><p class="gm-fb"></p>');
+    const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
     S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ cur = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
-      if(cur===good){ ui.fb.className = 'gm-fb ok'; ui.fb.textContent = 'Attrezzo giusto.'; onOk && onOk(); }
-      else { const m = why[cur]; S.mistake(m); ui.fb.className = 'gm-fb bad'; ui.fb.textContent = m; } });
-    return ()=>{ if(cur===good) return true; LAB.errFlash(cur ? why[cur] : 'Scegli prima l\'attrezzo nel pannello (🧰 Pannello).'); return false; }; };
-  const done = (S, ui, text, clean)=>{ S.setMove(null); S.progress(1); ui.fb.className = 'gm-fb ok'; ui.fb.textContent = text; S.panelOpen(); setTimeout(()=>{ clean && clean(); S.next(); }, 1300); };
+      if(o.ok.includes(cur)){ fb.className = 'gm-fb ok'; fb.textContent = 'Attrezzo giusto.'; } else { const m = o.why[cur]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
+    const P = glassOutline(w).map(sp=>({sp, done:false, gi:-1, di:-1}));
+    const guide = w.dots(320, o.color||'#ffd60a', .045), done = w.dots(320, o.done||'#34c759', .05);
+    P.forEach(p=>{ p.gi = guide.add(p.sp.point, p.sp.normal, .9); p.di = done.add(p.sp.point, p.sp.normal, 0); });
+    let nDone = 0, fin = false;
+    const need = Math.max(4, Math.floor(P.length*(easy() ? .5 : .93)));
+    const upd = ()=>{ countEl.textContent = o.label+': '+Math.min(100, Math.round(nDone/P.length*100))+'%'; S.progress(Math.min(1, nDone/need)); };
+    upd();
+    S.setMove(h=>{
+      const now = performance.now();
+      let near = false; P.forEach(p=>{ if(p.sp.point.distanceTo(h.point) < .1) near = true; });
+      if(!near){ return; }
+      if(!cur){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima l\'attrezzo nel pannello (🧰 Pannello).'); } return; }
+      if(!o.ok.includes(cur)){ if(now-lastW>1800){ lastW = now; S.mistake(o.why[cur]); } return; }
+      P.forEach(p=>{ if(!p.done && p.sp.point.distanceTo(h.point) < .1){ p.done = true; nDone++; guide.setAlpha(p.gi,0); done.setAlpha(p.di,.95); } });
+      upd();
+      if(nDone>=need && !fin){ fin = true; S.setMove(null); fb.className = 'gm-fb ok'; fb.textContent = o.after; setTimeout(()=>{ guide.remove(); done.remove(); S.next(); }, 900); }
+    });
+  }, leave(){}});
 
-  /* bersaglio da toccare (o tenere premuto) disegnato sopra il vetro */
-  const hot = (g, p, fn, o)=>{ o = o||{}; dot(g, p, o.r||17, 'rgba(255,214,10,.28)', {stroke:'#ffd60a','stroke-width':3});
-    const c = dot(g, p, (o.r||17)+9, 'transparent'); c.style.pointerEvents = 'auto'; c.style.cursor = 'pointer'; c.style.touchAction = 'none';
-    c.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); fn(e); }); };
-  /* i livelli sono ridisegnati a ogni fotogramma: il bersaglio deve restare lo stesso elemento per ricevere il tocco */
-  const hotLayer = (sc, list, fn)=>{ const g = sv('g', {}, sc.svg), els = list.map(it=>{ const h = sv('g', {}, g); hot(h, [0,0], ()=>fn(it)); return h; }); let alive = true;
-    const tick = ()=>{ if(!alive || !g.isConnected) return; list.forEach((it,i)=>{ if(it.hidden()) els[i].style.display = 'none'; else { els[i].style.display = ''; const p = sc.pr(it.anchor), o = it.shift ? it.shift() : [0,0]; els[i].setAttribute('transform', 'translate('+(p[0]+o[0])+' '+(p[1]+o[1])+')'); } }); requestAnimationFrame(tick); };
-    tick(); return ()=>{ alive = false; g.remove(); }; };
-
-  /* ---- 3. tergicristalli, guarnizioni, modanature, specchietto ---- */
-  const removeStep = (o)=>({name:o.name, tip:o.tip, layout:'full', enter(S){
-    const sc = makeScene(S, o.rear), P = makeParts(sc), ids = o.ids.filter(id=>P[id]), ui = panel(S, o.tools, o.note), check = chooser(S, o.tools, o.why, ui);
-    let n = 0; const upd = ()=>{ ui.count.textContent = (o.back?'Rimontati':'Tolti')+': '+n+' / '+ids.length; S.progress(n/ids.length); }; upd();
-    const got = new Set();
-    const stop = hotLayer(sc, ids.map(id=>({id, anchor:P[id].anchor, hidden:()=>got.has(id)})), it=>{ if(!check() || got.has(it.id)) return; got.add(it.id); P[it.id].off = !o.back; n++; upd(); ui.fb.className = 'gm-fb ok'; ui.fb.textContent = P[it.id].name+(o.back?' rimontato.':' tolto.');
-      if(n===ids.length) done(S, ui, o.after, stop); });
-  }});
-
-  /* ---- 4. sensori e ADAS: si tiene premuto il pulsante ---- */
-  const holdStep = o=>({name:o.name, tip:o.tip, layout:'wide', enter(S){
-    const sc = makeScene(S, o.rear); makeParts(sc); const list = o.list(sc, makeSensors(sc));
-    S.html('<p class="gm-note">'+o.note+'</p><button type="button" class="gm-go gm-hold" style="touch-action:none;user-select:none;-webkit-user-select:none;position:relative;overflow:hidden"></button><p class="gm-count"></p><p class="gm-fb"></p>');
-    const b = S.panel.querySelector('.gm-hold'), count = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb'), MS = easy() ? 250 : (o.ms||1600);
-    let i = 0, t0 = 0, iv = 0;
-    const show = p=>{ const it = list[i]; if(!it) return; b.textContent = 'TIENI PREMUTO · '+o.verb+' '+it.name+(p ? ' '+Math.round(p*100)+'%' : ''); b.style.backgroundImage = 'linear-gradient(90deg,#1f9d55 '+(p*100)+'%, transparent '+(p*100)+'%)'; count.textContent = i+' / '+list.length; };
-    const stop = ()=>{ if(!iv) return; clearInterval(iv); iv = 0; show(0); };
-    b.addEventListener('pointerdown', e=>{ e.preventDefault(); if(i>=list.length || iv) return; try{ b.setPointerCapture(e.pointerId); }catch(_){} t0 = performance.now();
-      iv = setInterval(()=>{ const p = Math.min(1, (performance.now()-t0)/MS); show(p); S.progress((i+p)/list.length);
-        if(p>=1){ clearInterval(iv); iv = 0; const it = list[i]; it.apply(); i++; fb.className = 'gm-fb ok'; fb.textContent = it.after;
-          if(i>=list.length){ b.disabled = true; b.textContent = '✔ Fatto'; count.textContent = i+' / '+list.length; setTimeout(()=>S.next(), 1200); } else show(0); } }, 50); });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev, stop));
-    b.addEventListener('contextmenu', e=>e.preventDefault());
-    show(0);
-  }});
-
-  /* ---- 5. si inserisce l'ago e si passa il filo ---- */
-  const needleStep = rear=>({name:'Inserisci l\'ago', tip:'Con l\'<b>ago passafilo</b> si buca il sigillante e si porta il filo <b>dall\'esterno dentro l\'abitacolo</b>.', layout:'full', enter(S){
-    const sc = makeScene(S, rear);
-    const tools = [['ago','🪡','Ago passafilo con filo da taglio','Buca il sigillante e porta il filo dentro'],['cacciavite','🪛','Cacciavite a punta','Può rompere il vetro'],['trapano','🛠️','Trapano','Fora la lamiera']];
-    const ui = panel(S, tools, 'Scegli l\'attrezzo, poi <b>tocca il punto giallo</b> sul bordo.'), check = chooser(S, tools, {cacciavite:'Il cacciavite fa leva sul vetro e lo può rompere: serve l\'ago passafilo.', trapano:'Il trapano fora la lamiera: serve l\'ago passafilo.'}, ui);
-    const xs = sc.loop.map(p=>p.point.y), low = xs.indexOf(Math.min(...xs)); sc.start = low;
-    const pt = sc.loop[low].point; let t = 0, going = false;
-    const L = sc.add(g=>{ const p = sc.pr(pt), c = sc.center(), d = [c[0]-p[0], c[1]-p[1]], l = Math.hypot(d[0],d[1])||1, u = [d[0]/l, d[1]/l];
-      const at = k=>[p[0]+u[0]*k, p[1]+u[1]*k]; const tipK = -75+115*t;
-      seg(g, at(tipK-70), at(tipK), '#dfe5ee', 4); seg(g, at(tipK-92), at(tipK-70), '#d23b3b', 11);
-      if(t>0) seg(g, at(-70), at(tipK), '#ffd60a', 2); label(g, at(-112), 'ESTERNO'); if(t>=1) label(g, at(70), 'ABITACOLO'); });
-    const stop = hotLayer(sc, [{anchor:pt, hidden:()=>going}], ()=>{ if(going || !check()) return; going = true; const t0 = performance.now();
-      const iv = setInterval(()=>{ t = Math.min(1, (performance.now()-t0)/1100); S.progress(t); if(t>=1){ clearInterval(iv); done(S, ui, 'Il filo è passato dall\'esterno all\'abitacolo.', ()=>{ stop(); L.remove(); }); } }, 30); });
-  }});
-
-  /* ---- 6. taglio con il filo, avanti e indietro tra abitacolo ed esterno ---- */
-  const wireStep = rear=>({name:'Taglia con il filo', tip:'Due persone: una <b>dentro l\'abitacolo</b> e una <b>fuori</b>. Si tira il filo un po\' a sinistra e un po\' a destra, e il filo taglia il sigillante tutto intorno.', layout:'full', enter(S){
-    const sc = makeScene(S, rear), n = sc.loop.length, start = sc.start||0;
-    const ui = panel(S, null, '<b>Muovi la maniglia a sinistra e a destra</b>, fino in fondo: ogni tirata taglia un pezzo del perimetro.');
-    const bar = document.createElement('div');
-    bar.style.cssText = 'position:absolute;left:4%;right:4%;bottom:12px;z-index:6;background:rgba(20,23,28,.9);border-radius:16px;padding:8px 12px;color:#fff;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none';
-    bar.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:13px"><span>◀ tira da DENTRO</span><span>tira da FUORI ▶</span></div><div class="tr" style="position:relative;height:36px;margin-top:4px;background:#3a3f48;border-radius:18px;cursor:grab"><i style="position:absolute;top:2px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#ffd60a;left:50%"></i></div>';
-    sc.w.canvas.parentNode.appendChild(bar); sc.w.zoom(.82);
-    const tr = bar.querySelector('.tr'), knob = tr.querySelector('i');
-    const need = easy() ? 6 : 24; let x = .5, side = 0, strokes = 0, down = false, fin = false;
-    const move = e=>{ const r = tr.getBoundingClientRect(); x = Math.max(.06, Math.min(.94, (e.clientX-r.left)/r.width)); knob.style.left = (x*100)+'%';
-      const s = x<.22 ? -1 : x>.78 ? 1 : 0; if(!s || s===side || fin) return; if(side) strokes++; side = s;
-      grow(); ui.count.textContent = 'Perimetro tagliato: '+Math.round(strokes/need*100)+'%'; S.progress(strokes/need);
-      if(strokes>=need){ fin = true; done(S, ui, 'Sigillante tagliato tutto intorno: il vetro è libero.', ()=>{ bar.remove(); wire.remove(); cut.remove(); sc.w.zoom(1/.82); }); } };
-    tr.addEventListener('pointerdown', e=>{ e.preventDefault(); down = true; tr.setPointerCapture(e.pointerId); move(e); });
-    tr.addEventListener('pointermove', e=>{ if(down) move(e); });
-    ['pointerup','pointercancel'].forEach(ev=>tr.addEventListener(ev, ()=>{ down = false; }));
-    const cut = ring3d(sc, '#34c759', .04, 0); let shown = 0;
-    const grow = ()=>{ const k = Math.min(n, Math.round(strokes/need*n)); for(;shown<k;shown++) cut.set(start+shown, 1); };
-    const wire = sc.add(g=>{ const k = start+Math.round(strokes/need*n), p = sc.pr(sc.loop[k%n].point), c = sc.center(), d = [c[0]-p[0], c[1]-p[1]], l = Math.hypot(d[0],d[1])||1, u = [d[0]/l, d[1]/l], v = [-u[1], u[0]], s = (x-.5)*90;
-      const inP = [p[0]+u[0]*(70-s), p[1]+u[1]*(70-s)+v[1]*s*.3], outP = [p[0]-u[0]*(70+s), p[1]-u[1]*(70+s)-v[1]*s*.3];
-      line(g, 'M'+inP.join(' ')+'L'+p.join(' ')+'L'+outP.join(' '), '#ffd60a', 3, {'stroke-dasharray':'9 4', 'stroke-dashoffset':s});
-      [[inP,'DENTRO','#2f6fd6'],[outP,'FUORI','#d23b3b']].forEach(([q,t,col])=>{ sv('rect', {x:q[0]-11, y:q[1]-11, width:22, height:22, rx:6, fill:col, stroke:'#fff','stroke-width':2}, g); label(g, [q[0], q[1]-17], t); });
-      dot(g, p, 6, '#fff'); });
-  }});
-
-  /* ---- 7 e 13. ventose e spostamento del vetro ---- */
-  const cupsStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
-    const sc = makeScene(S, o.rear), tools = [['ventose','🥤','Due ventose, in due persone','Presa sicura, il vetro non si piega'],['mani','🖐️','Mani nude sul bordo','Il vetro taglia e scivola'],['leva','🪛','Leva con cacciavite','Rompe il vetro']];
-    const ui = panel(S, tools, 'Scegli la presa, <b>attacca le due ventose</b> e poi <b>trascina il vetro</b>.');
-    const why = {mani:'A mani nude il vetro taglia e scivola: servono ventose e guanti.', leva:'Fare leva rompe il vetro e graffia la cornice.'}, check = chooser(S, tools, why, ui);
-    const cups = [sc.at(-.45,.5), sc.at(.45,.5)], on = [false,false];
-    let off = o.back ? null : [0,0], drag = null, fin = false;
-    const home = ()=>[0,0], away = ()=>{ const r = sc.svg.getBoundingClientRect(), c = sc.center(); return [0, Math.min(-90, 20-c[1]+r.height*.16)]; };
-    const glassG = sv('g', {}, sc.svg), body = sv('path', {fill:'transparent'}, glassG), cupG = sv('g', {}, glassG);
-    body.style.touchAction = 'none'; body.style.cursor = 'grab';
-    let alive = true;
-    const tick = ()=>{ if(!alive || !glassG.isConnected) return; if(!off) off = away(); body.setAttribute('d', sc.path(range(0,sc.loop.length-1), true)); glassG.setAttribute('transform','translate('+off[0]+' '+off[1]+')'); sc.off = off; sc.w.lift(off[0], off[1]);
-      cupG.textContent = ''; cups.forEach((c,i)=>{ const p = sc.pr(c); if(on[i]){ dot(cupG, p, 24, '#1d2025', {stroke:'#555c66','stroke-width':4}); sv('rect', {x:p[0]-5, y:p[1]-30, width:10, height:34, rx:5, fill:'#e53935'}, cupG); } }); requestAnimationFrame(tick); };
-    sc.w.pane(.42); tick();
-    const hots = hotLayer(sc, cups.map((c,i)=>({i, anchor:c, shift:()=>off||[0,0], hidden:()=>on[i]})), it=>{ if(!check()) return; on[it.i] = true; S.progress(on.filter(Boolean).length*.25);
-      if(on[0] && on[1]){ body.style.pointerEvents = 'auto'; ui.fb.className = 'gm-fb ok'; ui.fb.textContent = o.back ? 'Ventose attaccate: ora porta il vetro nella sua sede.' : 'Ventose attaccate: ora solleva il vetro trascinandolo verso l\'alto.'; } });
-    let from = null;
-    body.addEventListener('pointerdown', e=>{ if(!on[0] || !on[1] || fin) return; e.preventDefault(); drag = true; body.setPointerCapture(e.pointerId); from = [e.clientX-off[0], e.clientY-off[1]]; });
-    body.addEventListener('pointermove', e=>{ if(drag) off = [e.clientX-from[0], e.clientY-from[1]]; });
-    body.addEventListener('pointerup', ()=>{ if(!drag || fin) return; drag = false; const d = Math.hypot(off[0], off[1]);
-      if(o.back ? d<30 : d>70){ fin = true; if(o.back){ off = home(); sc.w.pane(.42); } hots(); done(S, ui, o.after, ()=>{ alive = false; glassG.remove(); if(o.done) o.done(sc); sc.off = null; sc.w.lift(0, 0); }); if(o.back) sc.w.lift(0, 0); if(!o.back) off = [off[0]*1.6, off[1]*1.6]; }
-      else if(o.back){ ui.fb.className = 'gm-fb bad'; ui.fb.textContent = 'Non è ancora allineato: porta il vetro esattamente sulla cornice.'; } });
-  }});
-
-  /* ---- passate lungo il bordo col dito: raschiare, pulire, primer, cordolo, prova acqua ---- */
-  const edgeStep = o=>({name:o.name, tip:o.tip, layout:'full', enter(S){
-    const sc = makeScene(S, o.rear), n = sc.loop.length, ui = panel(S, o.tools, o.note), check = chooser(S, o.tools, o.why, ui);
-    const hit = new Array(n).fill(false); let k = 0, fin = false, lastW = 0, pos = null;
-    const need = Math.floor(n*(easy() ? .35 : o.need));
-    sc.w.pane(o.pane);
-    const R = [];
-    const mk = (c, sz, al)=>{ const r = ring3d(sc, c, sz, al); R.push(r); return r; };
-    if(o.under) mk(o.under, .035, 1);
-    const oldR = o.old ? mk(o.old, (o.oldW||9)*.005, 1) : null;
-    if(!o.old && !o.under) mk('#ffd60a', .018, .9);
-    const paintR = o.paint ? mk(o.paint, (o.paintW||6)*.0065, 0) : null;
-    const mark = i=>{ if(oldR) oldR.set(i, 0); if(paintR) paintR.set(i, 1); };
-    const icon = sc.add(g=>{ if(pos && o.icon){ const t = sv('text', {x:pos[0]+14, y:pos[1]-14, 'font-size':30}, g); t.textContent = o.icon; } });
-    const L = {remove(){ R.forEach(r=>r.remove()); icon.remove(); }};
-    const upd = ()=>{ ui.count.textContent = o.label+': '+Math.min(100, Math.round(k/need*100))+'%'; S.progress(Math.min(1, k/need)); }; upd();
-    /* fascia invisibile lungo il bordo: il dito si misura sullo schermo, così risponde in ogni punto (fuori dalla fascia si gira il pezzo) */
-    const band = sv('path', {fill:'none', stroke:'transparent', 'stroke-width':56, 'stroke-linejoin':'round'}, sc.svg);
-    band.style.pointerEvents = 'stroke'; band.style.touchAction = 'none'; band.style.cursor = 'crosshair';
-    let alive = true, down = false;
-    const follow = ()=>{ if(!alive || !band.isConnected) return; band.setAttribute('d', sc.path(range(0,n-1), true)); requestAnimationFrame(follow); }; follow();
-    const touch = e=>{
-      if(fin) return; const r = sc.svg.getBoundingClientRect(), x = e.clientX-r.left, y = e.clientY-r.top, now = performance.now();
-      const near = []; let best = 1e9; sc.loop.forEach((p,i)=>{ const q = sc.pr(p.point), d = Math.hypot(q[0]-x, q[1]-y); best = Math.min(best,d); if(d<28) near.push(i); });
-      if(!near.length){ if(o.strict && best>42 && now-lastW>2000){ lastW = now; S.mistake(o.strict); } return; }
-      if(!check()) return; pos = [x,y]; S.closePanel();
-      near.forEach(i=>{ if(!hit[i]){ hit[i] = true; k++; mark(i); } }); upd();
-      if(k>=need){ fin = true; alive = false; band.remove(); hit.forEach((h,i)=>{ if(!h) mark(i); }); hit.fill(true); pos = null; if(o.keep) icon.remove(); done(S, ui, o.after, ()=>{ if(!o.keep) L.remove(); else sc[o.keep] = L; o.done && o.done(sc); }); }
-    };
-    band.addEventListener('pointerdown', e=>{ e.preventDefault(); down = true; try{ band.setPointerCapture(e.pointerId); }catch(_){} touch(e); });
-    band.addEventListener('pointermove', e=>{ if(down) touch(e); });
-    ['pointerup','pointercancel'].forEach(ev=>band.addEventListener(ev, ()=>{ down = false; pos = null; }));
-  }});
-
-  /* ---- consegna: cosa evitare nelle prime 48 ore ---- */
-  const adviceStep = ()=>({name:'Consegna al cliente', tip:'Nelle <b>prime 48 ore</b> il collante sta ancora indurendo: il cliente va avvisato.', layout:'wide', enter(S){
-    const items = shuffle([['Lavaggio a rulli o ad alta pressione',1],['Togliere subito i nastri di fissaggio',1],['Parcheggiare con due ruote sul marciapiede',1],['Strade molto dissestate',1],['Guidare piano su strada liscia, dopo il tempo di presa',0],['Accendere le luci',0]]);
-    S.html('<h3>Che cosa deve EVITARE il cliente?</h3><p class="gm-note">Tocca tutte le cose da evitare.</p>'+items.map((x,i)=>'<button type="button" class="gm-q" data-i="'+i+'">'+esc(x[0])+'</button>').join('')+'<p class="gm-fb"></p>');
-    let left = items.filter(x=>x[1]).length; const fb = S.panel.querySelector('.gm-fb');
-    S.panel.querySelectorAll('.gm-q').forEach(b=>b.onclick = ()=>{ b.disabled = true;
-      if(items[+b.dataset.i][1]){ b.classList.add('good'); left--; S.progress((4-left)/4); if(!left){ fb.className = 'gm-fb ok'; fb.textContent = 'Cliente avvisato. Auto consegnata.'; setTimeout(()=>S.next(), 1200); } }
-      else { b.classList.add('bad'); const m = 'Questo si può fare: cerca ciò che muove o bagna forte il vetro.'; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
-  }});
+  const T = {
+    cut:[['filo','🧵','Filo da taglio con due impugnature','Taglia il poliuretano tra vetro e carrozzeria'],['coltello','🔪','Coltello elettrico per vetri','Taglia il cordolo con una lama che vibra'],['cacciavite','🪛','Cacciavite grosso e martello','Fa leva sul bordo e può rompere il vetro'],['cutter','🗡️','Cutter da carta','La lama si spezza e non arriva al cordolo']],
+    trim:[['rifilatore','🪒','Rifilatore per poliuretano','Lascia un sottile strato di 1–2 mm'],['carta','📄','Carta vetrata grossa','Graffia la lamiera e la vernice'],['raschietto','🔧','Raschietto fino alla lamiera nuda','Toglie tutto e lascia la lamiera scoperta'],['solvente','🧴','Solvente forte per vernici','Rovina la vernice vicina']],
+    primer:[['primer','🖌️','Primer per vetro e flangia con pennello o feltro','Prepara le superfici all\'adesivo'],['silicone','🧪','Silicone da bagno','Non incolla e rovina l\'adesione'],['grasso','🛢️','Grasso lubrificante','Impedisce l\'aggancio del poliuretano'],['acqua','💧','Acqua e sapone','Lascia umidità e non prepara la superficie']],
+    bead:[['pistola','🔫','Pistola per cartucce con ugello triangolare','Stende un cordolo triangolare continuo'],['silicone','🧪','Silicone da bagno','Non regge il vetro in caso di urto'],['colla','🧷','Colla universale','Non è fatta per i vetri strutturali'],['biadesivo','🩹','Nastro biadesivo','Non fissa il vetro in modo sicuro']],
+    gasket:[['leva','🪝','Leva in plastica e taglio della guarnizione','Libera la guarnizione senza rovinare la lamiera'],['cacciavite','🪛','Cacciavite in metallo','Graffia la lamiera e la vernice'],['pinza','🗜️','Pinza','Strappa e deforma la guarnizione'],['mano','✋','Strappo a mano','Rompe la guarnizione e la lascia a pezzi']]
+  };
+  const W = {
+    cut:{cacciavite:'Fare leva con il cacciavite può rompere il vetro e piegare la lamiera: si taglia il poliuretano con filo o coltello.', cutter:'Il cutter non arriva al cordolo di poliuretano e la lama si spezza: serve filo o coltello per vetri.'},
+    trim:{carta:'La carta vetrata grossa graffia la lamiera: il vecchio cordolo si rifila a 1–2 mm.', raschietto:'Raschiare fino alla lamiera nuda toglie la protezione: il vecchio poliuretano rifilato è la base del nuovo.', solvente:'Il solvente forte rovina la vernice della flangia: si rifila con l\'attrezzo adatto.'},
+    primer:{silicone:'Il silicone impedisce l\'adesione: sulla zona di incollaggio serve il primer.', grasso:'Il grasso toglie aderenza: il poliuretano non attacca.', acqua:'Acqua e sapone lasciano umidità e residui: serve il primer dopo la pulizia.'},
+    bead:{silicone:'Il silicone da bagno non è un adesivo strutturale: in un urto il vetro si staccherebbe.', colla:'La colla universale non è fatta per i vetri: serve poliuretano per vetri.', biadesivo:'Il biadesivo non tiene il vetro in caso di urto o di curva.'},
+    gasket:{cacciavite:'Il cacciavite in metallo graffia la lamiera: la guarnizione si libera con leva in plastica o si taglia.', pinza:'La pinza strappa la guarnizione e lascia pezzi sulla flangia.', mano:'Strappare a mano rompe la guarnizione e lascia residui sulla flangia.'}
+  };
 
   G2.playGlass = function(cx, part, lvInfo, hooks){
-    const {CLIP} = cx, {shuffle:_s} = K, part0 = part.replace(/_l$/,''), rear = part0==='rearwindow', lvl = (hooks && hooks.lvl) | 0;
-    const need = Math.min(.95, .8+lvl*.04), glassName = rear ? 'lunotto' : 'parabrezza';
-    const addCrack = sc=>{ if(sc.cracked) return; sc.cracked = true; const c = sc.at(-.25,.55);
-      sc.crack = sc.add(g=>{ const q = sc.pr(c), o = sc.off || [0,0], p = [q[0]+o[0], q[1]+o[1]]; [[34,-12],[25,20],[-31,15],[-23,-22],[5,-30],[-4,29]].forEach(([dx,dy])=>line(g, 'M'+p[0]+' '+p[1]+'L'+(p[0]+dx*.5+3)+' '+(p[1]+dy*.5-3)+'L'+(p[0]+dx)+' '+(p[1]+dy), '#fff', 1.6)); dot(g, p, 3.5, '#fff'); }); };
+    const {CLIP} = cx, {orderStep, pickStep, fastenerStep} = K, part0 = part.replace(/_l$/,''), rear = part0==='rearwindow', lv0 = (hooks && hooks.lvl) | 0, lvl = rear ? (lv0===4 ? 4 : 3) : (lv0===3 ? 1 : lv0);
+    const trace = (kind, o)=>traceStep(Object.assign({tools:T[kind], ok:kind==='cut' ? ['filo','coltello'] : kind==='trim' ? ['rifilatore'] : kind==='primer' ? ['primer'] : kind==='bead' ? ['pistola'] : ['leva'], why:W[kind]}, o));
+    const fast = (o)=>fastenerStep(Object.assign({color:'#ffd60a', glass:true}, o));
+
+    let PRE = orderStep({name:'Prepara il lavoro', tip:'Prima del vetro si prepara il lavoro: <b>procedura</b>, <b>protezioni</b> e <b>materiali</b>. Con i vetri servono guanti antitaglio e occhiali.', title:'Cosa fai prima di smontare il vetro?', note:'Tocca le azioni nell\'ordine giusto.',
+      items:[['Leggi la procedura e controlla il vetro nuovo','Il vetro nuovo deve essere identico a quello originale e senza difetti.'],['Controlla scadenza e data di apertura di primer e adesivo','Prodotti scaduti o aperti da troppo tempo non incollano bene.'],['Indossa guanti antitaglio e occhiali','Il vetro rotto e il filo di taglio possono ferire mani e occhi.'],['Proteggi cruscotto, sedili e vernice con teli','Il poliuretano e il filo rovinano il cruscotto e la vernice.']]});
+    const ACC = rear
+      ? [fast({name:'Sbrinatore e antenna', tip:'Sul lunotto ci sono i fili dello <b>sbrinatore</b> e spesso l\'<b>antenna</b>: i connettori si sganciano, non si tirano.', note:'Scegli come scolleghi e tocca ogni connettore (puntini gialli).', kind:'tap', n:2, where:'top', tools:[['mano','🧤','Mano con guanto: premi la linguetta e sfila','Il connettore si sgancia senza strappare i fili'],['tira','🪢','Tirare i fili','Strappa le piste dello sbrinatore'],['pinza','🗜️','Pinza','Rompe la linguetta di sgancio'],['tronchese','✂️','Tronchese','Taglia il cablaggio dello sbrinatore']], ok:['mano'], why:{tira:'Tirare i fili strappa i contatti dello sbrinatore.', pinza:'La pinza rompe la linguetta di sgancio.', tronchese:'Tagliare i fili è un danno: i connettori si sganciano.'}, label:'Connettori scollegati', after:'Sbrinatore scollegato.', miss:'Tocca il connettore, il puntino giallo.'}),
+         fast({name:'Terzo stop e tergilunotto', tip:'Con il <b>tergilunotto</b> e il terzo stop si tolgono viti e clip prima del vetro.', note:'Scegli la chiave e gira il dito in cerchio sopra ogni vite.', kind:'screw', n:2, where:'edge', tools:[['bussola','🔩','Bussola o chiave della misura giusta','Si incastra bene sulla testa della vite'],['piatto','🪛','Cacciavite piatto','Scivola sulla testa'],['pinza','🗜️','Pinza','Spana la vite'],['martello','🔨','Martello','Non serve a svitare']], ok:['bussola'], why:{piatto:'Il cacciavite piatto scivola e rovina la testa della vite.', pinza:'La pinza spana la testa della vite.', martello:'Il martello rovina vite e vetro.'}, label:'Viti tolte', after:'Viti nel sacchetto.', miss:'Gira il dito in cerchio sopra la vite.', turns:1.2})]
+      : [fast({name:'Tergicristalli e modanature', tip:'Si tolgono <b>tergicristalli</b>, <b>modanature</b> e cappuccio: le clip si sganciano con la leva in plastica.', note:'Scegli la leva e tocca ogni clip (puntini gialli).', kind:'tap', n:4, where:'bottom', tools:[['leva','🪝','Leva in plastica per clip','Sgancia senza graffiare la vernice'],['cacciavite','🪛','Cacciavite in metallo','Graffia la vernice e rompe la clip'],['tenaglie','🗜️','Tenaglie','Spezzano la clip'],['mano','✋','Strappo con la mano','Rompe la clip e la modanatura']], ok:['leva'], why:{cacciavite:'Il cacciavite in metallo graffia la vernice e spezza la clip.', tenaglie:'Le tenaglie schiacciano e spezzano la clip.', mano:'Strappare a mano rompe la clip e la modanatura.'}, label:'Clip sganciate', after:'Modanature tolte senza danni.', miss:'Tocca la clip, il puntino giallo.'})];
+    const SENS = fast({name:'Sensori e specchietto interno', tip:'Dietro lo specchietto interno ci sono <b>sensore pioggia/luce</b> e spesso la <b>telecamera</b>: si scollegano i connettori e si segna la posizione.', note:'Scegli come scolleghi e tocca ogni connettore (puntini gialli).', kind:'tap', n:2, where:'top', tools:[['mano','🧤','Mano con guanto: premi la linguetta e sfila','Il connettore si sgancia senza strappare'],['tira','🪢','Tirare il cavo','Strappa i fili'],['pinza','🗜️','Pinza','Rompe la linguetta'],['tronchese','✂️','Tronchese','Taglia il cablaggio']], ok:['mano'], why:{tira:'Tirare il cavo strappa i fili.', pinza:'La pinza rompe la linguetta di sgancio.', tronchese:'Tagliare il cablaggio è un danno.'}, label:'Connettori scollegati', after:'Sensori scollegati.', miss:'Tocca il connettore, il puntino giallo.'});
+    let CAM = pickStep({name:'Telecamera ADAS', tip:'Se c\'è una <b>telecamera</b> dietro lo specchietto, si segna la posizione, si smonta con cura e si ricalibra dopo.', q:'Che cosa fai con la telecamera del parabrezza?', opts:[
+      ['La smonto con cura, la proteggo e la ricalibro a fine lavoro', true, 'Giusto: i costruttori richiedono la ricalibrazione dopo la sostituzione del parabrezza.'],
+      ['La lascio montata sul vetro e la butto con il vetro', false, 'La telecamera è costosa e va riutilizzata sul vetro nuovo.'],
+      ['La rimonto senza controllare nulla, tanto non cambia', false, 'Dopo la sostituzione la posizione cambia: serve la ricalibrazione.'],
+      ['La smonto e la rimonto senza segnare la posizione', false, 'Senza riferimenti si sbaglia la posizione: poi i sistemi di guida non funzionano.']]});
+    const CUT = trace('cut', {name:'Taglio del vetro vecchio', tip:'Il vecchio vetro è incollato: si <b>taglia il cordolo di poliuretano</b> tra vetro e carrozzeria, in due persone, senza toccare vernice e cruscotto.', note:'Scegli l\'attrezzo e segui tutto il bordo con il dito (puntini gialli).', label:'Taglio completato', after:'Vetro libero: si solleva con le ventose.', inset:.86});
+    let REMOVE = pickStep({name:'Togli il vetro', tip:'Il vetro tagliato si solleva con le <b>ventose</b>, in due persone, e si appoggia su un supporto protetto.', q:'Come togli il vetro vecchio?', opts:[
+      ['In due persone, con le ventose, e lo appoggio su un supporto imbottito', true, 'Giusto: il vetro pesa, è fragile e i bordi tagliano.'],
+      ['Da solo, afferrandolo per il bordo con i guanti', false, 'Da soli si rischia di farlo cadere o di ferirsi sul bordo.'],
+      ['Lo faccio cadere sul pavimento e poi spazzo i pezzi', false, 'Il vetro che si rompe ferisce e sporca la flangia e l\'abitacolo.'],
+      ['Lo spingo con un piede finché si stacca dalla carrozzeria', false, 'Spingere così rompe il vetro e rovina la carrozzeria.']]});
+    const FLANGE = trace('trim', {name:'Pulizia della flangia', tip:'Sulla flangia resta un po\' di vecchio poliuretano: si <b>rifila a 1–2 mm</b> e si controlla la vernice. È la base dell\'incollaggio.', note:'Scegli l\'attrezzo e segui tutto il bordo con il dito.', label:'Flangia rifilata', after:'Flangia pulita e rifilata.', inset:.88});
+    let RUST = pickStep({name:'Controllo della flangia', tip:'Si controlla la lamiera: <b>ruggine</b> o vernice danneggiata vanno trattate prima dell\'incollaggio.', q:'Trovi un piccolo graffio con lamiera scoperta sulla flangia. Che cosa fai?', opts:[
+      ['Lo copro con il primer e aspetto che asciughi', true, 'Giusto: i piccoli graffi si proteggono con primer. Con ruggine diffusa invece si manda il lavoro in lattoneria.'],
+      ['Lo ignoro: il poliuretano copre tutto', false, 'Sotto la colla la lamiera si arrugginisce e il vetro si può staccare.'],
+      ['Lo riempio di silicone per sigillarlo', false, 'Il silicone impedisce l\'adesione del poliuretano.'],
+      ['Lo carteggio con carta grossa per allargare il graffio', false, 'Allargare il danno peggiora il lavoro: si tratta il graffio com\'è.']]});
+    let DRY = pickStep({name:'Prova a secco', tip:'Prima di incollare si <b>prova il vetro a secco</b> e si segnano riferimenti con nastro, per posare nel punto giusto.', q:'A che cosa servono i nastri di riferimento sul vetro?', opts:[
+      ['A rimettere il vetro nella posizione esatta alla posa', true, 'Giusto: con l\'adesivo applicato non c\'è molto tempo per aggiustare.'],
+      ['A tenere il vetro attaccato alla carrozzeria', false, 'Il nastro non incolla il vetro: serve solo come riferimento.'],
+      ['A proteggere il vetro dai graffi durante il trasporto', false, 'I riferimenti servono per la posizione, non per proteggere.'],
+      ['A segnare dove tagliare il vecchio poliuretano', false, 'I nastri si mettono al montaggio del vetro nuovo, non al taglio.']]});
+    const PRIM = trace('primer', {name:'Primer', tip:'Pulisci il vetro con il detergente adatto e dai il <b>primer</b> sul bordo nero del vetro e sulla flangia.', note:'Scegli il prodotto e passa lungo tutto il bordo con il dito.', label:'Primer dato', after:'Primer dato: ora si aspetta che asciughi.', inset:.88, color:'#90caf9'});
+    let WAIT = pickStep({name:'Tempo del primer', tip:'Il primer deve <b>asciugare</b> per il tempo indicato dal produttore: pochi minuti (almeno 2–3).', q:'Quando applichi l\'adesivo dopo il primer?', opts:[
+      ['Dopo il tempo di asciugatura indicato dal produttore', true, 'Giusto: tipicamente da 2 a 3 minuti almeno, secondo l\'etichetta.'],
+      ['Subito, mentre il primer è ancora bagnato', false, 'Il primer deve evaporare: bagnato non prepara bene la superficie.'],
+      ['Dopo un\'ora, per essere sicuri che sia asciutto', false, 'Aspettare troppo lascia sporcare il primer: c\'è un tempo massimo indicato.'],
+      ['Solo se il primer non ha cambiato colore', false, 'Il colore non decide: si segue il tempo del produttore.']]});
+    let BEAD0 = pickStep({name:'Forma del cordolo', tip:'Il cordolo di adesivo ha una <b>sezione triangolare</b>, continua, di circa 8 mm di larghezza e 13 mm di altezza (da procedura del costruttore).', q:'Che cordolo di adesivo stendi sul vetro?', opts:[
+      ['Triangolare e continuo, senza interruzioni', true, 'Giusto: la forma triangolare si schiaccia in modo uniforme e sigilla.'],
+      ['Tondo e a tratti, per risparmiare adesivo', false, 'Le interruzioni lasciano passare acqua e aria.'],
+      ['Piatto e molto sottile, per non sporcare', false, 'Troppo sottile non riempie lo spazio e il vetro non tiene.'],
+      ['Doppio cordolo parallelo su tutto il bordo', false, 'Due cordoli intrappolano aria e non sigillano bene.']]});
+    const BEAD = trace('bead', {name:'Cordolo di adesivo', tip:'Con la pistola e l\'ugello giusto si stende il cordolo <b>senza interruzioni</b> lungo tutto il bordo del vetro, partendo da un punto e tornando allo stesso punto.', note:'Scegli l\'attrezzo e segui tutto il bordo con il dito.', label:'Cordolo steso', after:'Cordolo continuo: ora si posa il vetro entro il tempo aperto.', inset:.9, color:'#ff9800', done:'#212121', big:true});
+    let PLACE = pickStep({name:'Posa del vetro', tip:'Si posa il vetro in <b>due persone con le ventose</b>, entro il <b>tempo aperto</b> dell\'adesivo (con il caldo è più breve), sui riferimenti.', q:'Come posi il vetro nuovo?', opts:[
+      ['In due, con le ventose, sui riferimenti e subito entro il tempo aperto', true, 'Giusto: dopo il tempo aperto l\'adesivo comincia a indurire e non attacca più bene.'],
+      ['Da solo, lentamente, spostandolo più volte per trovare la posizione', false, 'Spostare il vetro sul cordolo lo rovina e lascia aria.'],
+      ['Aspetto dieci minuti per far asciugare la colla prima di posare', false, 'L\'adesivo si usa fresco: dopo troppo tempo non attacca.'],
+      ['Lo poggio e lo premo forte con tutto il peso del corpo', false, 'Si pressa con attenzione: troppa forza rompe il vetro e schiaccia il cordolo.']]});
+    let ASSEMBLE = rear
+      ? orderStep({name:'Rimontaggio', tip:'Si rimonta tutto: <b>guarnizione</b>, <b>sbrinatore</b>, terzo stop, tergilunotto. Poi si prova lo sbrinatore.', title:'Rimonta e controlla il lunotto', note:'Tocca le azioni nell\'ordine giusto.',
+        items:[['Rimonta la guarnizione e le modanature','Il lunotto viene sigillato e rifinito.'],['Ricollega lo sbrinatore e l\'antenna','Le piste devono avere contatto pulito.'],['Rimonta terzo stop e tergilunotto','Si rimettono viti e clip al loro posto.'],['Prova lo sbrinatore e controlla le luci del vetro','Una prova dimostra che il lavoro funziona.']]})
+      : orderStep({name:'Rimontaggio', tip:'Si rimonta tutto: <b>modanature</b>, <b>tergicristalli</b>, sensori e specchietto. Poi si controlla.', title:'Rimonta e controlla il parabrezza', note:'Tocca le azioni nell\'ordine giusto.',
+        items:[['Rimonta modanature e cappuccio','Le modanature coprono il bordo e fanno scorrere l\'acqua.'],['Rimonta specchietto e ricollega i sensori','I sensori devono essere connessi per funzionare.'],['Rimonta i tergicristalli','Si controllano posizione e corsa.'],['Controlla i comandi e pulisci il vetro','Si verifica che tutto funzioni e il vetro sia pulito.']]});
+    let ADAS = pickStep({name:'ADAS e prova', tip:'Dopo il parabrezza con telecamera serve la <b>ricalibrazione ADAS</b>, secondo il costruttore.', q:'Che cosa fai dopo il montaggio di un parabrezza con telecamera?', opts:[
+      ['Faccio la ricalibrazione ADAS e registro l\'intervento', true, 'Giusto: i costruttori la richiedono dopo la sostituzione.'],
+      ['Consegno l\'auto: il vetro è montato e basta', false, 'Senza ricalibrazione i sistemi di assistenza possono sbagliare.'],
+      ['Lascio la ricalibrazione al cliente, che la fa guidando', false, 'È un lavoro da officina, con strumenti e procedure precise.'],
+      ['Sostituisco la telecamera perché il vetro è nuovo', false, 'La telecamera si riutilizza: si ricalibra.']]});
+    let TIDY = orderStep({name:'Consegna', tip:'Alla consegna si <b>registra il lotto</b>, si comunica il <b>tempo minimo di guida in sicurezza</b> e si lascia l\'auto pulita.', title:'Chiudi il lavoro', note:'Tocca le azioni nell\'ordine giusto.',
+      items:[['Pulisci il vetro e l\'abitacolo','Cliente e vetro sono consegnati puliti.'],['Registra lotto di adesivo e primer sulla scheda','La tracciabilità permette di risalire ai prodotti usati.'],['Indica il tempo minimo prima di guidare','Prima di quel tempo l\'adesivo non garantisce la sicurezza.'],['Consegna l\'auto e spiega al cliente che cosa evitare nelle prime ore','Per esempio porte sbattute e lavaggi ad alta pressione.']]});
+    let SCEN = pickStep({name:'Imprevisto', tip:'In officina capitano imprevisti: si decide <b>in sicurezza</b> e si segue la procedura.', q:'Fa molto caldo e il tempo aperto dell\'adesivo è breve. Che cosa fai?', opts:[
+      ['Lavoro in due, già con tutto pronto, e poso entro il tempo indicato', true, 'Giusto: il tempo aperto si accorcia con il caldo, quindi si prepara tutto prima.'],
+      ['Stendo l\'adesivo e vado a prendere le ventose', false, 'Con il caldo l\'adesivo comincia a indurire: ogni minuto conta.'],
+      ['Aggiungo acqua all\'adesivo per allungare il tempo', false, 'Mai alterare l\'adesivo: si perderebbe la tenuta.'],
+      ['Poso il vetro e aggiusto a lungo con le mani', false, 'Spostare il vetro sul cordolo lo rovina.']]});
+
+
+    /* nessuna domanda durante il lavoro: tutto si fa con gli attrezzi e con le dita */
+    const act = (name, tip, note, n, where, tools, why, label, after)=>fast({name, tip, note, kind:'tap', n, where, tools, ok:[tools[0][0]],
+      why:Object.fromEntries(tools.slice(1).map(t=>[t[0], why[t[0]]||('Non è l\'attrezzo giusto: '+t[2].toLowerCase()+'.')])), label, after, miss:'Tocca il puntino giallo.'});
     /* telo di protezione: si sceglie il telo, lo si stende col dito (pellicola trasparente) su plancia e sedili, poi lo si fissa tenendo premuto 1 secondo sui punti gialli */
-    const PRE = {name:'Prepara il lavoro', tip:'Prima del vetro si <b>copre tutto con il telo</b>: <b>plancia</b> e <b>sedili</b>, perché schegge, filo e adesivo li rovinano.', layout:'full', enter(S){
+    PRE = {name:'Prepara il lavoro', tip:'Prima del vetro si <b>copre tutto con il telo</b>: <b>plancia</b> e <b>sedili</b>, perché schegge, filo e adesivo li rovinano.', layout:'full', enter(S){
       const w = S.w, TOOLS = [['telo','🧺','Telo trasparente di protezione e nastro di carta','Copre plancia e sedili'],['nulla','🚫','Niente: il vetro non sporca','Schegge e adesivo rovinano la plancia'],['giornale','🗞️','Giornale sparso','Si sposta e lascia inchiostro']],
         WHY = {nulla:'Senza protezioni schegge, filo e adesivo rovinano plancia e vernice.', giornale:'Il giornale si sposta e lascia inchiostro: serve un telo fissato.'};
       S.html('<h3>Cosa usi?</h3><div class="det-tools">'+TOOLS.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">Scegli la protezione.</p><p class="gm-count"></p><p class="gm-fb"></p>');
       const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb'), note = S.panel.querySelector('.gm-note');
-      /* il telo va SOLO su sedili e cruscotto: punti presi dall'abitacolo visto attraverso il vetro */
-      const IN = w.interior();
-      const poly = makeScene(S, rear).loop.map(p=>{ const q = w.project(p.point), r = w.canvas.getBoundingClientRect(); return [q.x-r.left, q.y-r.top]; });
-      const cx = poly.reduce((a,q)=>a+q[0],0)/poly.length, cy = poly.reduce((a,q)=>a+q[1],0)/poly.length;
-      const pts = IN.grid(poly.map(q=>[cx+(q[0]-cx)*1.1, cy+(q[1]-cy)*(q[1]>cy ? 1.5 : 1.1)]));   // un po' più in basso: tutta la plancia
-      w.extra = e=>phase>0 ? IN.cast(e.clientX, e.clientY) : null;
-      const sheet = w.dots(pts.length+20, '#ffffff', .13), items = pts.map(sp=>({sp, laid:false, i:sheet.add(sp.point, sp.normal, 0, null, .03)})).filter(t=>t.i>=0);
+      const pts = []; ['int_dash','int_seats'].forEach(pid=>{ const ext = w.frame.ext; for(let i=0;i<=28;i++) for(let j=0;j<=20;j++){ const sp = w.surfaceOf && w.surfaceOf((-1.1+2.2*i/28)*ext.u, (-1.1+2.2*j/20)*ext.v, pid); if(sp) pts.push(sp); } });
+      for(let k=0; pts.length<80 && k<400; k++){ const sp = G2.glassPick(w, 'cover'); if(sp) pts.push(sp); }
+      const sheet = w.dots(pts.length+20, '#e4f2ff', .15), items = pts.map(sp=>({sp, laid:false, i:sheet.add(sp.point, sp.normal, 0)})).filter(t=>t.i>=0);
       const spread = (n, minD)=>{ const out = []; items.slice().sort(()=>Math.random()-.5).forEach(t=>{ if(out.length<n && out.every(o=>o.sp.point.distanceTo(t.sp.point)>minD)) out.push(t); }); return out; };
       const fixG = w.dots(60, '#ffd60a', .085), fixD = w.dots(60, '#34c759', .09), hold = w.dots(12, '#ff9500', .09);
       let FIX = [];
       const pickFix = ()=>{ const vis = items.filter(t=>t.seen); const sp2 = (n, minD)=>{ const out = []; vis.slice().sort(()=>Math.random()-.5).forEach(t=>{ if(out.length<n && out.every(o=>o.sp.point.distanceTo(t.sp.point)>minD)) out.push(t); }); return out; };
         FIX = sp2(6, .5); if(FIX.length<4) FIX = sp2(5, .3); if(FIX.length<3) FIX = sp2(4, .15); if(!FIX.length) FIX = vis.slice(0,3);
-        FIX.forEach(f=>{ f.g = fixG.add(f.sp.point, f.sp.normal, .95, null, .07); f.d = fixD.add(f.sp.point, f.sp.normal, 0, null, .07); f.fixed = false; }); if(window.__glS) window.__glS.FIX = FIX; };
+        FIX.forEach(f=>{ f.g = fixG.add(f.sp.point, f.sp.normal, .95); f.d = fixD.add(f.sp.point, f.sp.normal, 0); f.fixed = false; }); if(window.__glS) window.__glS.FIX = FIX; };
       let phase = 0, laid = 0, fixed = 0, fin = false, holding = null, hT = 0, hInt = 0, lastW = 0, hi = -1;
       const HOLD = easy() ? 300 : 1000, R = .2, needLay = Math.max(8, Math.floor(items.length*(easy() ? .3 : .5)));
       const upd = ()=>{ if(phase===1) countEl.textContent = 'Telo steso: '+Math.min(100, Math.round(laid/needLay*100))+'%'; else if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length; S.progress(phase<2 ? .5*Math.min(1, laid/needLay) : .5+.5*fixed/FIX.length); };
@@ -301,69 +171,65 @@
       window.addEventListener('pointerup', cancelHold, true); window.addEventListener('pointercancel', cancelHold, true);
       const cleanup = ()=>{ window.removeEventListener('pointerup', cancelHold, true); window.removeEventListener('pointercancel', cancelHold, true); clearInterval(hInt); };
       S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ if(phase>0) return; const id = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
-        if(id==='telo'){ phase = 1; fb.className = 'gm-fb ok'; fb.textContent = 'Telo giusto.'; note.innerHTML = '<b>1 · Stendi il telo:</b> passa il dito su plancia e sedili. Il telo si vede come una <b>pellicola trasparente</b>. Poi <b>tieni premuto 1 secondo</b> sui punti gialli per fissarlo.'; upd(); }
+        if(id==='telo'){ phase = 1; fb.className = 'gm-fb ok'; fb.textContent = 'Telo giusto.'; note.innerHTML = '<b>1 · Stendi il telo:</b> passa il dito su plancia e sedili. Il telo si vede come una <b>pellicola trasparente</b>.'; upd(); }
         else { const m = WHY[id]; S.mistake(m); fb.className = 'gm-fb bad'; fb.textContent = m; } });
       S.setMove((h, e)=>{
         if(fin) return; const now = performance.now(), dn = !e || e.type==='pointerdown';
         if(phase===0){ if(dn && now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima la protezione nel pannello (🧰 Pannello).'); } return; }
         if(phase===1){
-          let ch = false; items.forEach(t=>{ const d = t.sp.point.distanceTo(h.point); if(d < .07) t.seen = true; if(!t.laid && d < R){ t.laid = true; laid++; sheet.setAlpha(t.i, .5); ch = true; } });
-          if(ch){ upd(); if(laid>=needLay){ phase = 2; items.forEach(t=>{ if(!t.laid){ t.laid = true; sheet.setAlpha(t.i, .5); } }); pickFix(); note.innerHTML = '<b>2 · Fissa il telo:</b> <b>tieni premuto 1 secondo</b> su ogni punto giallo, senza muovere il dito.'; fb.className = 'gm-fb'; fb.textContent = ''; upd(); } }
+          let ch = false; items.forEach(t=>{ const d = t.sp.point.distanceTo(h.point); if(d < .07) t.seen = true; if(!t.laid && d < R){ t.laid = true; laid++; sheet.setAlpha(t.i, .2); ch = true; } });
+          if(ch){ upd(); if(laid>=needLay){ phase = 2; fin = true; S.setMove(null); items.forEach(t=>{ t.laid = true; sheet.setAlpha(t.i, .34); }); S.progress(1); countEl.textContent = 'Telo steso: 100%'; fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } }
           return; }
         /* fase 2: pressione prolungata */
         if(dn){ const f = FIX.filter(x=>!x.fixed).sort((p,q)=>p.sp.point.distanceTo(h.point)-q.sp.point.distanceTo(h.point))[0];
           if(!f || f.sp.point.distanceTo(h.point) > .14){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Premi proprio su un punto giallo.'); } return; }
-          cancelHold(); holding = f; hT = now; hi = hold.add(f.sp.point, f.sp.normal, .3, null, .08); countEl.textContent = 'Tieni premuto…';
+          cancelHold(); holding = f; hT = now; hi = hold.add(f.sp.point, f.sp.normal, .3); countEl.textContent = 'Tieni premuto…';
           hInt = setInterval(()=>{ const p = Math.min(1, (performance.now()-hT)/HOLD); if(hi>=0) hold.setAlpha(hi, .3+.65*p); countEl.textContent = 'Tieni premuto… '+Math.round(p*100)+'%';
             if(p>=1){ const ff = holding; clearInterval(hInt); holding = null; hold.setAlpha(hi, 0); hi = -1; ff.fixed = true; fixed++; fixG.setAlpha(ff.g, 0); fixD.setAlpha(ff.d, .95);
-              items.forEach(t=>{ if(t.sp.point.distanceTo(ff.sp.point) < .3) sheet.setAlpha(t.i, .75); }); upd();
-              if(fixed>=FIX.length){ fin = true; w.extra = null; S.setMove(null); S.progress(1); fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } } }, 60);
+              items.forEach(t=>{ if(t.sp.point.distanceTo(ff.sp.point) < .3) sheet.setAlpha(t.i, .34); }); upd();
+              if(fixed>=FIX.length){ fin = true; S.setMove(null); S.progress(1); fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } } }, 60);
           return; }
         if(holding && holding.sp.point.distanceTo(h.point) > .16) cancelHold();
       });
       if(/[?&](facile|wtest)\b/.test(location.search)) window.__glS = {S, FIX, items, st:()=>({phase, laid, fixed, need:needLay, holding:!!holding})};
       upd();
     }};
+    CAM = act('Telecamera ADAS','Se c\'è una <b>telecamera</b> dietro lo specchietto, si segna la posizione e si smonta con cura: dopo il vetro va ricalibrata.','Scegli come la segni e tocca il punto giallo.',1,'top',
+      [['nastro','🟨','Nastro di carta e foto della posizione','Si segna senza lasciare segni'],['cutter','🔪','Incisione con il cutter','Graffia plancia e supporto'],['martello','🔨','Colpi per staccarla','Rompe la lente']],
+      {cutter:'Il cutter graffia la plancia e il supporto.', martello:'La telecamera non si colpisce: la lente si rovina.'},'Posizione segnata','Telecamera smontata e segnata.');
+    REMOVE = act('Togli il vetro','Il vetro tagliato si solleva con le <b>ventose</b>, in due persone, e si appoggia su un supporto imbottito.','Scegli come lo sollevi e tocca le ventose (punti gialli).',2,'inner',
+      [['ventose','🥤','Due ventose, in due persone','Presa sicura, vetro senza stress'],['mani','🖐️','Mani nude sul bordo','Il vetro taglia e scivola'],['cacciavite','🪛','Leva con cacciavite','Rompe il vetro e graffia la flangia']],
+      {mani:'A mani nude il vetro taglia e scivola: servono ventose e guanti.', cacciavite:'Il cacciavite rompe il vetro e graffia la flangia.'},'Vetro sollevato','Vetro vecchio su supporto imbottito.');
+    RUST = act('Controllo della flangia','Si guarda la lamiera: <b>ruggine</b> o vernice danneggiata vanno trattate con carta fine e fondo prima del vetro nuovo.','Scegli il trattamento e tocca i punti gialli.',2,'edge',
+      [['carta','🧽','Carta fine e fondo protettivo','Pulisce e protegge la lamiera'],['adesivo','🧴','Adesivo sopra la ruggine','La ruggine continua sotto'],['vernice','🎨','Vernice spray veloce','Copre ma non ferma la ruggine']],
+      {adesivo:'L\'adesivo sopra la ruggine non tiene: la ruggine continua sotto.', vernice:'La vernice spray copre soltanto: la ruggine va tolta e protetta.'},'Flangia trattata','Flangia pulita e protetta.');
+    DRY = act('Prova a secco','Prima di incollare si <b>prova il vetro a secco</b> e si segnano i riferimenti con il nastro, per posarlo nel punto giusto.','Scegli come segni i riferimenti e tocca i punti gialli.',4,'edge',
+      [['nastro','🟨','Nastro di carta come riferimento','Si toglie senza segni'],['pennarello','🖊️','Pennarello indelebile sul vetro','Resta sul vetro'],['graffio','🔩','Graffio sulla vernice','Rovina la vernice']],
+      {pennarello:'Il pennarello indelebile resta sul vetro nuovo.', graffio:'Il graffio rovina la vernice: i riferimenti si fanno con il nastro.'},'Riferimenti segnati','Posizione del vetro segnata.');
+    WAIT = null; BEAD0 = null; SCEN = null;
+    PLACE = act('Posa del vetro','Si posa il vetro in <b>due persone con le ventose</b>, entro il <b>tempo aperto</b> dell\'adesivo, e si preme dove serve.','Scegli come lo posi e tocca i punti gialli.',4,'inner',
+      [['ventose','🥤','Ventose, in due, con riferimenti','Posa precisa e uniforme'],['pugni','👊','Colpi forti con le mani','Schiaccia il cordolo e rompe il vetro'],['piede','🦶','Spinta con un piede','Rompe il vetro']],
+      {pugni:'I colpi schiacciano il cordolo e possono rompere il vetro.', piede:'Il vetro non si spinge con il piede: si rompe.'},'Vetro posato','Vetro in posizione sul cordolo.');
+    ADAS = act('ADAS e prova','Con la telecamera serve la <b>ricalibrazione ADAS</b>, secondo il costruttore; poi si prova su strada.','Scegli come procedi e tocca il punto giallo.',1,'top',
+      [['calibra','🖥️','Strumento diagnostico e calibrazione','Segue la procedura del costruttore'],['salta','⏭️','Salto la calibrazione','I sistemi di assistenza possono sbagliare'],['telefono','📱','App del telefono','Non è uno strumento omologato']],
+      {salta:'Senza calibrazione frenata d\'emergenza e mantenimento corsia possono lavorare male.', telefono:'Il telefono non sostituisce lo strumento diagnostico e i target.'},'Calibrazione fatta','Calibrazione completata e rapporto stampato.');
+    ASSEMBLE = act('Rimontaggio','Si rimonta tutto: <b>modanature</b>, <b>tergicristalli</b>, sensori e specchietto.','Scegli come rimonti e tocca i punti gialli.',3,'bottom',
+      [['mano','🧤','Con guanti, clip nuove se rotte','Pezzi fermi e senza rumori'],['forza','🔨','A martellate','Rompe clip e vernice'],['colla','🧴','Con colla universale','Sporca e non è prevista']],
+      {forza:'A martellate si rompono clip e modanature.', colla:'La colla universale sporca e non è prevista dal costruttore.'},'Pezzi rimontati','Modanature, tergicristalli e sensori rimontati.');
+    TIDY = act('Consegna','Alla consegna si <b>puliscono i vetri</b>, si registra il lotto e si dice al cliente il <b>tempo minimo di guida</b>.','Scegli come pulisci il vetro e tocca i punti gialli.',2,'dash',
+      [['panno','🧽','Panno in microfibra e detergente','Pulito, senza aloni'],['carta','🧱','Carta abrasiva','Graffia il vetro'],['lama','🔪','Lametta sul vetro','Può graffiare le piste dello sbrinatore']],
+      {carta:'La carta abrasiva graffia il vetro.', lama:'La lametta graffia il vetro e le piste dello sbrinatore.'},'Vetri puliti','Vetri puliti e lavoro documentato.');
 
-    const levaT = [['leva','🪝','Leva in plastica e chiave giusta','Sgancia senza graffiare'],['cacciavite','🪛','Cacciavite in metallo','Graffia la vernice e rompe le clip'],['mano','✋','Strappo con la mano','Rompe clip e guarnizioni']];
-    const levaW = {cacciavite:'Il cacciavite in metallo graffia la vernice e spezza le clip.', mano:'Strappare a mano rompe clip e guarnizioni.'};
-    const WIP = removeStep({rear, name:'Togli i tergicristalli', tip:rear ? 'Si toglie il <b>tergilunotto</b> con dado e braccetto.' : 'Si tolgono i due <b>tergicristalli</b>.', note:'Scegli l\'attrezzo e <b>tocca i cerchi gialli</b>.', ids:['w1','w2'], tools:levaT, why:levaW, after:'Tergicristalli tolti.'});
-    const TRIM = removeStep({rear, name:'Guarnizioni'+(rear?' e modanature':', modanature e specchietto'), tip:'Si tolgono <b>guarnizioni</b> e <b>modanature</b>'+(rear?'.':' e lo <b>specchietto retrovisore</b>.'), note:'Scegli l\'attrezzo e <b>tocca ogni pezzo</b> (cerchi gialli).', ids:['g0','g1','g2','g3','mirror'], tools:levaT, why:levaW, after:'Bordo del vetro libero.'});
-    const SENS = holdStep({rear, name:rear?'Sbrinatore e antenna':'ADAS e sensori', tip:rear ? 'Si scollegano <b>sbrinatore</b> e <b>antenna</b>.' : 'Si smontano <b>telecamera ADAS</b> e <b>sensori</b>: andranno sul vetro nuovo.', note:'<b>Tieni premuto il pulsante</b> per togliere ogni elemento.', verb:'togli',
-      list:(sc, L)=>L.map(s=>({name:s.name, after:s.name+': scollegato e messo da parte.', apply:()=>{ s.off = true; }}))});
-    const OUT = cupsStep({rear, name:'Solleva il vetro', tip:'Il vetro tagliato si solleva con le <b>ventose</b>, in due persone.', after:'Vetro vecchio appoggiato sul supporto imbottito.', done:sc=>{ sc.noGlass = true; sc.w.pane(0); if(sc.crack){ sc.crack.remove(); sc.crack = null; } }});
-    const SCRAPE = edgeStep({rear, name:'Raschia la guarnizione', tip:'Sulla cornice restano <b>guarnizione e sigillante vecchio</b>: si raschiano con il raschietto, senza arrivare alla lamiera.', note:'Scegli l\'attrezzo e <b>passa il dito su tutto il bordo</b>.', pane:0, need, label:'Raschiato', old:'#141414', oldW:12, under:'#77736c', icon:'🔧', after:'Guarnizione raschiata.',
-      tools:[['raschietto','🔧','Raschietto per vetri','Toglie i residui e lascia uno strato sottile'],['carta','📄','Carta vetrata grossa','Graffia la lamiera'],['martello','🔨','Martello e scalpello','Rovina la cornice']], why:{carta:'La carta grossa graffia la lamiera: poi arrugginisce.', martello:'Lo scalpello piega e incide la cornice.'}});
-    const CLEAN = edgeStep({rear, name:'Pulisci e togli il silicone', tip:'Si <b>rifila</b> il vecchio sigillante lasciando 1–2 mm e poi si <b>sgrassa</b> la cornice.', note:'Scegli il prodotto e <b>passa su tutto il bordo</b>.', pane:0, need, label:'Pulito', old:'#77736c', oldW:8, under:'#c9ced6', icon:'🧽', after:'Cornice pulita e senza residui.',
-      tools:[['detergente','🧽','Rifilatore e panno con detergente specifico','Pulisce senza lasciare unto'],['grasso','🛢️','Grasso','Il nuovo sigillante non attacca'],['solvente','🧴','Solvente forte per vernici','Rovina la vernice']], why:{grasso:'Il grasso impedisce l\'adesione.', solvente:'Il solvente forte rovina la vernice intorno.'}});
-    const PRIM = edgeStep({rear, name:'Primer', tip:'Il <b>primer</b> va sulla cornice dell\'auto e sul bordo del vetro nuovo: protegge dalla ruggine e fa aderire.', note:'Scegli il prodotto e <b>passa su tutto il bordo</b>.', pane:0, need, label:'Primer', under:'#c9ced6', paint:'#64b5f6', icon:'🖌️', after:'Primer dato su cornice e bordo del vetro: si lascia asciugare.',
-      tools:[['primer','🖌️','Primer per vetri e cornice','Prepara le superfici'],['acqua','💧','Acqua e sapone','Lascia umidità'],['vernice','🎨','Vernice spray','Il sigillante non tiene']], why:{acqua:'Acqua e sapone lasciano umidità: serve il primer.', vernice:'Sopra la vernice spray il sigillante non tiene.'}});
-    const BEAD = edgeStep({rear, name:'Sigillante nuovo', tip:'Con la <b>pistola</b> si stende un cordolo <b>continuo e triangolare</b> di sigillante poliuretanico, <b>solo lungo il bordo</b>.', note:'Scegli l\'attrezzo e <b>segui solo il bordo</b> con il dito.', pane:0, need:.95, label:'Cordolo', under:'#64b5f6', paint:'#0b0b0c', paintW:9, icon:'🔫', keep:'bead', strict:'Il sigillante va messo solo lungo il bordo.', after:'Cordolo continuo: ora si posa il vetro.',
-      tools:[['pistola','🔫','Pistola con sigillante poliuretanico','Cordolo triangolare continuo'],['bagno','🧴','Silicone da bagno','Non regge il vetro'],['colla','🧷','Colla universale','Non è per vetri']], why:{bagno:'Il silicone da bagno non è strutturale: in un urto il vetro si stacca.', colla:'La colla universale non è fatta per i vetri.'}});
-    const IN = cupsStep({rear, back:true, name:'Posa il vetro nuovo', tip:'Il <b>'+glassName+' nuovo</b> si posa con le <b>ventose</b>, in due persone, preciso sulla cornice.', after:'Vetro posato sul cordolo.', done:sc=>{ sc.noGlass = false; sc.w.pane(.42); if(sc.bead){ sc.bead.remove(); sc.bead = null; } }});
-    const TAPE = {name:'Nastro di fissaggio', tip:'Il vetro si ferma con il <b>nastro adesivo</b> perché non scivoli mentre il sigillante indurisce.', layout:'full', enter(S){
-      const sc = makeScene(S, rear), ui = panel(S, null, '<b>Tocca i cerchi gialli</b> per mettere i nastri.'), n = sc.loop.length;
-      const pts = [0,1,2,3].map(k=>({i:Math.round(n*(k+.5)/4)%n, on:false}));
-      sc.tape = sc.add(g=>pts.forEach(t=>{ if(!t.on) return; const p = sc.pr(sc.loop[t.i].point), c = sc.center(), d = [c[0]-p[0], c[1]-p[1]], l = Math.hypot(d[0],d[1])||1; seg(g, [p[0]-d[0]/l*22, p[1]-d[1]/l*22], [p[0]+d[0]/l*26, p[1]+d[1]/l*26], '#e9d9a0', 15); }));
-      let k = 0; const stop = hotLayer(sc, pts.map(t=>({t, anchor:sc.loop[t.i].point, hidden:()=>t.on})), it=>{ it.t.on = true; k++; S.progress(k/4); if(k===4) done(S, ui, 'Vetro fermo in posizione.', stop); });
-    }};
-    const BACK = removeStep({rear, back:true, name:'Rimonta i pezzi', tip:'Si rimontano <b>guarnizioni</b>, <b>modanature</b>, <b>tergicristalli</b>'+(rear?'.':' e <b>specchietto</b>.'), note:'Scegli l\'attrezzo e <b>tocca i punti</b> dove rimontare.', ids:['g0','g1','g2','g3','mirror','w1','w2'], after:'Pezzi rimontati.',
-      tools:[['mano','🧤','Mani con guanti e clip nuove','Pezzi fermi, senza rumori'],['forza','🔨','A martellate','Rompe clip e vetro'],['colla','🧴','Colla universale','Sporca e non è prevista']], why:{forza:'A martellate si rompono clip e vetro.', colla:'La colla universale non è prevista dal costruttore.'}});
-    const SENSB = holdStep({rear, name:rear?'Ricollega sbrinatore e antenna':'Ricollega sensori e telecamera', tip:'Ogni elemento torna al suo posto e si ricollega.', note:'<b>Tieni premuto il pulsante</b> per ricollegare.', verb:'ricollega',
-      list:(sc, L)=>L.map(s=>({name:s.name, after:s.name+' ricollegato.', apply:()=>{ s.off = false; }}))});
-    const ADAS = holdStep({rear, name:'Ricalibrazione ADAS', tip:'La telecamera dietro il parabrezza va <b>ricalibrata</b> con lo strumento diagnostico.', note:'<b>Tieni premuto</b> finché la calibrazione è completa.', verb:'calibra', ms:3000,
-      list:()=>[{name:'telecamera e radar', after:'Calibrazione completata.', apply:()=>{}}]});
-    const DRY = holdStep({rear, name:'Asciugatura', tip:'L\'auto resta <b>ferma da 1 a 2 ore</b>, secondo il sigillante.', note:'<b>Tieni premuto</b> per far passare il tempo di presa.', verb:'aspetta', ms:2500,
-      list:sc=>[{name:'1–2 ore', after:'Sigillante indurito: si possono togliere i nastri.', apply:()=>{ if(sc.tape){ sc.tape.remove(); sc.tape = null; } }}]});
-    const WATER = edgeStep({rear, name:'Prova di tenuta', tip:'Si controlla che <b>non entri acqua o aria</b>: acqua a bassa pressione sul bordo.', note:'Scegli come provi e <b>passa su tutto il bordo</b>.', pane:.5, need, label:'Controllato', paint:'#4fc3f7', paintW:4, icon:'💧', after:'Nessuna infiltrazione.',
-      tools:[['acqua','🚿','Acqua a bassa pressione','Mostra le infiltrazioni senza stressare il sigillante'],['idro','💦','Idropulitrice ad alta pressione','Può rovinare il cordolo fresco'],['occhio','👀','Solo un\'occhiata','Non scopre le infiltrazioni']], why:{idro:'L\'alta pressione può aprire il cordolo ancora fresco.', occhio:'A occhio non si scoprono le infiltrazioni.'}});
+    const steps = [PRE];
+    if(lvl===0)      steps.push(...ACC, CUT, REMOVE, FLANGE, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
+    else if(lvl===1) steps.push(...ACC, SENS, CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
+    else if(lvl===2) steps.push(...ACC, SENS, CAM, CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, ADAS, TIDY);
+    else if(lvl===3) steps.push(...ACC, trace('gasket', {name:'Guarnizione', tip:'Il lunotto può avere una <b>guarnizione</b>: si libera con leva in plastica, senza graffiare la lamiera.', note:'Scegli l\'attrezzo e segui il bordo con il dito.', label:'Guarnizione tolta', after:'Guarnizione liberata.', inset:.9}), CUT, REMOVE, FLANGE, RUST, DRY, PRIM, WAIT, BEAD0, BEAD, PLACE, ASSEMBLE, TIDY);
+    else             steps.push(...ACC, SENS, CAM, CUT, REMOVE, FLANGE, RUST, PRIM, WAIT, SCEN, BEAD, PLACE, ASSEMBLE, ADAS, TIDY);
 
-    const steps = [PRE, WIP, TRIM, SENS, needleStep(rear), wireStep(rear), OUT, SCRAPE, CLEAN, PRIM, BEAD, IN, TAPE, BACK, SENSB];
-    if(!rear) steps.push(ADAS);
-    steps.push(DRY, WATER, adviceStep());
-    /* all'inizio di ogni passo: vetro azzurro ben visibile e accessori già disegnati */
-    steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ if(S.w){ S.w.__part = part; if(!S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .42); S.w.section(rear); } addCrack(makeScene(S, rear)); } return e0.apply(this, arguments); }; });
-    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? 'Lunotto' : lvInfo.n), workLabel:'🪟 Lavora', part, context:true, view:rear ? 'glass_rear' : 'glass_front', zoom:.84, clip:CLIP[part0]||null, also:['int_dash','int_seats'], steps, paint:{...cx.paint},
-      onFinish:(stars)=>{ document.querySelectorAll('svg.gm-glass').forEach(x=>x.remove()); hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
+    for(let k=steps.length-1;k>=0;k--) if(!steps[k]) steps.splice(k,1);
+    steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ try{ if(S.w && S.w.tint && !S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .5); } }catch(_){} return e0.apply(this, arguments); }; });
+    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? (lvl===4 ? 'Casi misti' : 'Lunotto con sbrinatore') : lvInfo.n), workLabel:'🪟 Lavora', part, zoom:.95, clip:CLIP[part0]||null, also:['int_dash','int_seats'], steps, paint:{...cx.paint},
+      onFinish:(stars)=>{ hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
   };
 })();

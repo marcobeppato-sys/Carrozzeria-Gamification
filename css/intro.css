@@ -102,16 +102,5 @@
 .hb-box .v3d,.hb-box .v3d-stage,.hb-box .v3d *{pointer-events:none!important}
 
 /* l'auto non copre mai il testo: sta nella metà destra della pagina */
-.it-car{left:48%!important; right:2%!important; top:6%!important; bottom:2%!important}
-
-/* Bugatti: riquadro calcolato accanto alle scritte, disegnata a piena risoluzione (niente ingrandimenti CSS) */
-.hb-box .v3d{transform:none!important}
-.it-splash .it-sub{max-width:40vw!important}
-.it-splash .it-txt{max-width:36vw!important}
-.hb-wait{position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); white-space:nowrap; font-weight:900; font-size:clamp(10px,2.8vh,15px); letter-spacing:.14em; color:#aab3c0}
-.hb-wait[hidden]{display:none}
-.hb-wait.tap{cursor:pointer; color:#0b0d11; background:#ff8a3d; padding:.7em 1em; pointer-events:auto}
-
-/* il riquadro 3D è alto quanto la pagina (senza il limite delle altre schermate), così l'auto non è tagliata */
-.hb-box .v3d,.hb-box .v3d-stage{max-height:none!important; height:100%!important; min-height:0!important}
-.hb-hint{bottom:3%!important}
+.it-car{left:22%!important; right:28%!important; top:6%!important; bottom:2%!important; z-index:12!important}
+.intro:has(.it-splash) .it-car{left:47%!important; right:3%!important}

@@ -54,6 +54,3 @@
 
 .sm-leg{margin-top:10px; padding:8px 10px; border-radius:10px; background:#101722; border:1px solid #2c3a55; display:flex; flex-direction:column; gap:3px; font-size:12px; color:#9fb2cf} .sm-leg b{color:#dff0ff; font-size:12px; margin-bottom:2px} .sm-leg .cur{color:#ffd60a; font-weight:800}
 .sm-hand{position:absolute; transform:translate(-50%,-50%); display:flex; flex-direction:column; align-items:center; padding:3px 10px; border-radius:14px; background:#0e1a30e6; border:2px solid #4aa3ff; color:#dff0ff; font-weight:800; font-size:11.5px; line-height:1.15; pointer-events:none} .sm-hand i{font-style:normal; font-size:18px} .sm-hand small{font-weight:600; opacity:.85} .sm-hand.p2{border-color:#ff9a52; background:#2e1a0ee6; color:#ffe9d6}
-.mk-cover{position:absolute; border:2px dashed #ffd60a; border-radius:10px; background:#ffd60a14; color:#ffe9a8; font:800 12px/1.2 inherit; font-family:inherit; padding:4px; cursor:pointer; touch-action:manipulation}
-.mk-cover.on{border:0; color:#4a3612; background:repeating-linear-gradient(115deg,#d9b877 0 18px,#e4c78c 18px 22px,#d2ae6b 22px 40px); box-shadow:inset 0 0 0 5px #c9a85f, 0 3px 10px #0008}
-.mk-cover.on b::before{content:'✔ '}

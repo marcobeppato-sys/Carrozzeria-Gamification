@@ -11,18 +11,28 @@
 
   /* Bugatti Veyron 3D: si accartoccia a colpi, il dito la rimette a posto, poi di nuovo */
   let hero = null;
-  /* l'auto prende tutto lo spazio a destra delle scritte: parte dove finisce il testo più lungo, così non le copre mai */
+  /* l'auto è alta quanto il blocco del menu: dal titolo "Chi guida" al fondo del rettangolo di "Verifica" */
+  let fitS = 1.36, fitO = '72% 49%';
   const fitHero = ()=>{
-    const car = document.querySelector('.it-car'); if(!car) return;
-    let right = 0;
-    document.querySelectorAll('.it-kicker,.it-t1,.it-t2,.it-t3,.it-sub,.it-txt,.it-load,.it-h2,.it-in,.it-m').forEach(n=>{ right = Math.max(right, n.getBoundingClientRect().right); });
-    if(!right) return;
-    const left = Math.min(right + 6, innerWidth*0.56);
-    [['left', left+'px'], ['right', '0px'], ['top', '0px'], ['bottom', '0px']].forEach(([k,v])=>car.style.setProperty(k, v, 'important'));
+    const v = document.querySelector('.it-car .v3d'), hb = document.querySelector('.hb-box'), h2 = document.querySelector('.it-start .it-h2'), ms = document.querySelectorAll('.it-start .it-m');
+    if(!v) return; ['width','height','left','top','inset','transform'].forEach(k=>v.style.removeProperty(k)); return;   // stessa posizione e misura della prima copertina
+    if(!hb || !h2 || !ms.length) return;
+    const bx = hb.getBoundingClientRect(), t = h2.getBoundingClientRect().top, b = ms[ms.length-1].getBoundingClientRect().bottom, menuR = Math.max.apply(null, [].map.call(document.querySelectorAll('.it-start .it-in,.it-start .it-m'), n=>n.getBoundingClientRect().right));
+    if(!bx.height || b<=t) return;
+    let hm = b - t, s = hm/0.30/bx.height;
+    const maxW = (innerWidth - menuR*0.55);   // l'auto può passare un po' davanti al menu, non uscire dallo schermo
+    s = Math.min(s, maxW/ (2.25*0.30*bx.height) );
+    s = Math.max(.9, s); if(Math.abs(1-s)<.03) s = 1.03;
+    const cx = Math.min(innerWidth - hm*1.15, (menuR + innerWidth)/2 + hm*0.1), half = hm*0.62, cy = Math.max(innerHeight*0.05 + half, Math.min(innerHeight*0.97 - half, (t+b)/2 + hm*0.2));
+    const fx = (cx - bx.left)/bx.width, fy = (cy - bx.top)/bx.height;
+    const ox = Math.max(-2, Math.min(3, (fx - .5*s)/(1-s))), oy = Math.max(-2, Math.min(3, (fy - .5*s)/(1-s)));
+    fitS = s; fitO = (ox*100).toFixed(1)+'% '+(oy*100).toFixed(1)+'%';
+    /* niente scala CSS (sfoca il disegno): si ingrandisce proprio il riquadro 3D, così si disegna alla risoluzione piena */
+    const px = (k,val)=>v.style.setProperty(k, val+'px', 'important');
+    v.style.setProperty('transform', 'none', 'important'); v.style.setProperty('inset', 'auto', 'important');
+    px('width', bx.width*s); px('height', bx.height*s); px('left', bx.width*ox*(1-s)); px('top', bx.height*oy*(1-s));
   };
-  /* prima il riquadro, poi la distanza: l'auto riempie il riquadro e resta intera mentre gira */
-  const frame = ()=>{ fitHero(); setTimeout(()=>{ if(!hero || !hero.car) return; try{ hero.car.home(); hero.car.lock(); hero.car.dist(.76); }catch(_){} }, 120); };
-  window.addEventListener('resize', ()=>setTimeout(frame, 60));
+  window.addEventListener('resize', ()=>setTimeout(fitHero, 60));
   const clearHero = ()=>{ if(hero){ hero.alive = false; hero.timers.forEach(clearTimeout); clearInterval(hero.spin); try{ hero.car.unmount(); }catch(_){} hero = null; } };
   const mountHero = box=>{
     clearHero();
@@ -60,25 +70,10 @@
     hb.addEventListener('pointerdown', e=>{ last = {x:e.clientX, y:e.clientY}; try{ hb.setPointerCapture(e.pointerId); }catch(_){} });
     hb.addEventListener('pointermove', move);
     hb.addEventListener('pointerup', ()=>{ last = null; }); hb.addEventListener('pointercancel', ()=>{ last = null; });
-    /* mentre il modello arriva si vede un avviso; se il telefono non lo carica si riprova, poi si può toccare per riprovare */
-    const wait = document.createElement('div'); wait.className = 'hb-wait'; wait.textContent = 'ARRIVA LA BUGATTI…'; hb.appendChild(wait);
-    let tries = 0;
-    const retry = ()=>{
-      if(!H.alive) return;
-      ready = false; clearInterval(H.spin); H.timers.forEach(clearTimeout); H.timers = []; hint.hidden = true;
-      try{ H.car && H.car.unmount(); }catch(_){} H.car = null;
-      wait.hidden = false;
-      if(++tries<3){ wait.textContent = 'ARRIVA LA BUGATTI…'; T(load, 900); }
-      else { wait.textContent = '↻ TOCCA PER RICARICARE LA BUGATTI'; wait.classList.add('tap'); }
-    };
-    wait.addEventListener('click', ()=>{ if(!wait.classList.contains('tap')) return; wait.classList.remove('tap'); tries = 0; wait.textContent = 'ARRIVA LA BUGATTI…'; load(); });
-    const load = ()=>{
-      try{
-        H.car = LAB.viewer3d.mount(hb, {view:'hero', maxPR:tries ? 1 : 2, vehicle:'bugatti-veyron', transparent:true, paint:{color:'#d9dde3', finish:'metallizzato'}, onFail:()=>T(retry, 0),
-          onReady:()=>{ if(!H.alive || ready) return; ready = true; wait.hidden = true; setTimeout(frame, 80); clearInterval(H.spin); H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
-      }catch(_){ T(retry, 0); }
-    };
-    load(); fitHero();
+    try{
+      H.car = LAB.viewer3d.mount(hb, {view:'hero', maxPR:2, vehicle:'bugatti-veyron', transparent:true, paint:{color:'#d9dde3', finish:'metallizzato'}, onFail:()=>{},
+        onReady:()=>{ if(!H.alive || ready) return; ready = true; setTimeout(()=>{ try{ H.car.lock(); }catch(_){} try{ H.car.dist(1.7); }catch(_){} fitHero(); }, 80); H.spin = setInterval(()=>{ if(!box.isConnected){ clearHero(); return; } try{ H.car.spinCar(.35); }catch(_){} }, 40); T(startDamage, 900); }});
+    }catch(_){}
   };
   LAB.showEntrance = function(){
     LAB.state.view = 'door';
@@ -94,7 +89,7 @@
         '<p class="it-txt">La carrozzeria diventa un gioco: lavori su auto 3D vere, impari tecniche, attrezzi e sicurezza e ti guadagni le stelle. Ogni errore si paga.</p>'+
         '<div class="it-load"><span class="it-mph"><b>0</b> mph</span><div class="it-bar"><i></i></div><small>CARICAMENTO IN OFFICINA…</small></div></div>'+
       '</div>';
-    view.appendChild(box); mountHero(box); [60,600].forEach(ms=>setTimeout(fitHero, ms));
+    view.appendChild(box); mountHero(box);
     const num = box.querySelector('.it-mph b'), t0 = performance.now(); let raf = 0;
     const tick = ()=>{ const k = Math.min(1, (performance.now()-t0)/7000); num.textContent = Math.round(88*k); if(k<1 && box.isConnected) raf = requestAnimationFrame(tick); };
     tick();
@@ -124,7 +119,7 @@
       clearHero();
       LAB.showMap();
     });
-    [60,400,1200].forEach(ms=>setTimeout(frame, ms));
+    [60,400,1200].forEach(ms=>setTimeout(fitHero, ms));
     inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); inp.blur(); } });
     setTimeout(()=>{ if(!LAB.student) try{ inp.focus(); }catch(_){} }, 80);
   };
