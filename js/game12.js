@@ -88,11 +88,11 @@
   /* oggetto-icona SVG di una vite (per sacchetti e viti sciolte) */
   function icon(kind, color){
     const c = color || '#c9ced6';
-    const body = kind==='torx' ? '<circle cx="16" cy="16" r="9" fill="#2b2e33" stroke="#9aa3ad" stroke-width="1.5"/><path d="M16 11l3 2v4l-3 2-3-2v-4z" fill="#0c0d0f"/>'
-      : kind==='screw' ? '<circle cx="16" cy="16" r="9" fill="#d5d9df" stroke="#7d8793" stroke-width="1.5"/><path d="M11 16h10M16 11v10" stroke="#222" stroke-width="2"/>'
-      : kind==='nut' ? '<path d="M16 5l9 5v12l-9 5-9-5V10z" fill="#222" stroke="#8a929c" stroke-width="1.5"/><circle cx="16" cy="16" r="4" fill="#666"/>'
-      : kind==='clip' ? '<circle cx="16" cy="16" r="10" fill="#e8e2cf" stroke="#9a9279" stroke-width="1.5"/><circle cx="16" cy="16" r="4" fill="#bdb7a4"/>'
-      : '<path d="M16 5l8 4.6v9.2l-8 4.6-8-4.6V9.6z" fill="#cfd5dd" stroke="#7d8793" stroke-width="1.5"/><circle cx="16" cy="14.2" r="3.4" fill="#8f98a3"/>';
+    const body = kind==='torx' ? '<circle cx="16" cy="16" r="9" fill="'+c+'" stroke="#fff" stroke-width="1.5"/><path d="M16 11l3 2v4l-3 2-3-2v-4z" fill="#0c0d0f"/>'
+      : kind==='screw' ? '<circle cx="16" cy="16" r="9" fill="'+c+'" stroke="#fff" stroke-width="1.5"/><path d="M11 16h10M16 11v10" stroke="#222" stroke-width="2"/>'
+      : kind==='nut' ? '<path d="M16 5l9 5v12l-9 5-9-5V10z" fill="'+c+'" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="16" r="4" fill="#666"/>'
+      : kind==='clip' ? '<circle cx="16" cy="16" r="10" fill="'+c+'" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="16" r="4" fill="#222" opacity=".45"/>'
+      : '<path d="M16 5l8 4.6v9.2l-8 4.6-8-4.6V9.6z" fill="'+c+'" stroke="#fff" stroke-width="1.5"/><circle cx="16" cy="14.2" r="3.4" fill="#222" opacity=".45"/>';
     return '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">'+body+'</svg>';
   }
   function bagSvg(color){
@@ -231,8 +231,8 @@
       W.ghost(true);
       const pos = resolve(W, gp), ctr = ctrOf(pos), cf = camFor(V.norm(pos.reduce((a,p)=>V.add(a,p.axis),[0,0,0])), ctr, spreadOf(pos, ctr));
       setTimeout(()=>{ if(alive) W.view(cf.dir, cf.dir ? cf.dist : 1.2, cf.tgt, 600); }, 230);
-      const passive = []; ALL.forEach(g2=>{ if(g2===gp) return; try{ resolve(W, g2).forEach(p2=>passive.push(W.bolt({point:p2.point, axis:p2.axis, kind:g2.kind, size:SZ*.85, ring:false}))); }catch(_){} });   // anche le altre viti e parti da togliere restano in vista
-      pos.forEach(p=>{ const F = W.bolt({point:p.point, axis:p.axis, kind:gp.kind, size:SZ, ring:!VER}); items.push({F, p, acc:0, last:null, t:0, done:false, bagged:gp.kind==='conn', chip:null}); });
+      const passive = []; ALL.forEach(g2=>{ if(g2===gp) return; try{ resolve(W, g2).forEach(p2=>passive.push(W.bolt({point:p2.point, axis:p2.axis, kind:g2.kind, size:SZ*.85, ring:false, color:g2.color}))); }catch(_){} });   // anche le altre viti e parti da togliere restano in vista
+      pos.forEach(p=>{ const F = W.bolt({point:p.point, axis:p.axis, kind:gp.kind, size:SZ, ring:!VER, color:gp.color}); items.push({F, p, acc:0, last:null, t:0, done:false, bagged:gp.kind==='conn', chip:null}); });
       const verb = gp.kind==='conn' ? 'Tocca ogni connettore per scollegarlo' : gp.kind==='clip' ? 'Tocca ogni clip per sganciarla, poi <b>trascinala nel sacchetto</b> con il suo nome' : 'Gira il dito in senso antiorario ↺ sulla vite, poi <b>trascina la vite nel sacchetto</b> con il suo nome';
       S.html('<h3>Cosa usi?</h3><div class="det-tools">'+tools.ids.map(id=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+TL[id][0]+'</b><span>'+esc(TL[id][1])+'<small>'+esc(TL[id][2])+'</small></span></button>').join('')+'</div><p class="gm-note">'+verb+'. Se non vedi i punti, gira l\'auto con il dito fuori dal pezzo.</p><p class="gm-count"></p><p class="gm-fb"></p>');
       const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');

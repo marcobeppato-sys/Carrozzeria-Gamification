@@ -34,6 +34,8 @@
     { const mb = ZB.mirror || {y:[0.95,1.42], z:[0.6,1.25]}; if(ax>0.94 && p.y>mb.y[0] && p.y<mb.y[1] && p.z>mb.z[0] && p.z<mb.z[1]) return 'mirror'+side; }
     if(mat==='Glass'){
       if(p.z<-1.72 && ax<0.82) return (p.y<1.3 && ax>0.38) ? 'taillight' : 'rearwindow';   // sotto 1.3 e di lato ci sono le lenti dei fari
+      if(p.z<-0.9 && ax<0.62 && p.y>1.0) return 'rearwindow';   // lunotto inclinato (berline e coupé): arriva fin verso il tetto
+      if(p.z>1.5 && p.y<1.15) return ax>0.3 && ax<0.95 ? 'headlight' : null;   // vetri bassi sul muso: sono le lenti dei fari, non il parabrezza
       if(p.z>0.42 && ax<0.82) return 'windshield';
       if(ax>0.55) return (p.z<-0.78 ? 'quarterglass' : 'glass')+side;
       return null;
@@ -1045,6 +1047,7 @@
         }
       };
 
+      const bounds3 = m=>{ const g = m.geometry, pa = g.attributes.position, ix = g.index, n = ix ? ix.count : pa.count, b = new THREE.Box3(), v = V(); m.updateWorldMatrix(true,false); const st = Math.max(1, Math.floor(n/3000)); for(let i=0;i<n;i+=st) b.expandByPoint(v.fromBufferAttribute(pa, ix ? ix.getX(i) : i).applyMatrix4(m.matrixWorld)); return b; };
       let vtx = null, smp = null, bnd = null; const ghosted = [], ghostLines = [];
       cleanups.push(()=>{ ghosted.splice(0).forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); ghostLines.splice(0).forEach(([m,l])=>{ m.remove(l); try{ l.geometry.dispose(); l.material.dispose(); }catch(_){} delete m.userData._edges; }); });
       const mkFastener = sp=>{
@@ -1052,11 +1055,13 @@
         const M = (c, me, ro)=>own(new THREE.MeshStandardMaterial({color:c, metalness:me==null?.7:me, roughness:ro==null?.35:ro, emissive:0x2a2a2a}));
         const outer = new THREE.Group(), inner = new THREE.Group(); outer.add(inner);
         const add = (geo, mat, x, y, z)=>{ const m = new THREE.Mesh(own(geo), mat); m.position.set(x||0,y||0,z||0); inner.add(m); return m; };
-        const zinc = M(0xc9ced6,.85,.3), dark = M(0x23262b,.5,.5), blk = M(0x15171a,.1,.7), pla = M(0xe8e2cf,0,.8);
+        /* sp.color = colore del sacchetto: la testa della vite ha lo stesso colore */
+        const col = sp.color ? own(new THREE.MeshStandardMaterial({color:new THREE.Color(sp.color), emissive:new THREE.Color(sp.color).multiplyScalar(.35), metalness:.25, roughness:.45})) : null;
+        const zinc = col || M(0xc9ced6,.85,.3), dark = col || M(0x23262b,.5,.5), blk = M(0x15171a,.1,.7), pla = col || M(0xe8e2cf,0,.8), hex = col || blk;
         if(kind==='bolt'){ add(new THREE.CylinderGeometry(.95*s,.95*s,.7*s,6), zinc, 0,.55*s,0); add(new THREE.CylinderGeometry(1.3*s,1.3*s,.2*s,24), zinc, 0,.1*s,0); add(new THREE.CylinderGeometry(.42*s,.42*s,3*s,12), zinc, 0,-1.5*s,0); }
         else if(kind==='torx'){ add(new THREE.CylinderGeometry(.85*s,.95*s,.6*s,22), dark, 0,.3*s,0); add(new THREE.CylinderGeometry(.5*s,.5*s,.12*s,6), blk, 0,.62*s,0); add(new THREE.CylinderGeometry(.4*s,.4*s,3*s,12), zinc, 0,-1.5*s,0); }
         else if(kind==='screw'){ add(new THREE.CylinderGeometry(.8*s,.9*s,.45*s,20), zinc, 0,.22*s,0); add(new THREE.BoxGeometry(1.1*s,.1*s,.18*s), blk, 0,.47*s,0); add(new THREE.BoxGeometry(.18*s,.1*s,1.1*s), blk, 0,.47*s,0); add(new THREE.CylinderGeometry(.35*s,.35*s,2.6*s,10), zinc, 0,-1.3*s,0); }
-        else if(kind==='nut'){ add(new THREE.CylinderGeometry(1.1*s,1.1*s,1.1*s,6), blk, 0,.55*s,0); add(new THREE.CylinderGeometry(.55*s,.55*s,.2*s,16), M(0x555a62,.8,.4), 0,1.15*s,0); add(new THREE.CylinderGeometry(.4*s,.4*s,3*s,10), zinc, 0,-1.5*s,0); }
+        else if(kind==='nut'){ add(new THREE.CylinderGeometry(1.1*s,1.1*s,1.1*s,6), hex, 0,.55*s,0); add(new THREE.CylinderGeometry(.55*s,.55*s,.2*s,16), M(0x555a62,.8,.4), 0,1.15*s,0); add(new THREE.CylinderGeometry(.4*s,.4*s,3*s,10), zinc, 0,-1.5*s,0); }
         else if(kind==='sensor'){ add(new THREE.CylinderGeometry(1.5*s,1.5*s,.5*s,24), blk, 0,.25*s,0); add(new THREE.TorusGeometry(1.5*s,.2*s,8,24), zinc, 0,.5*s,0).rotation.x = Math.PI/2; add(new THREE.CylinderGeometry(.6*s,.6*s,.1*s,16), M(0x2f3a46,.3,.3), 0,.55*s,0); }
         else if(kind==='badge'){ add(new THREE.BoxGeometry(3.4*s,.45*s,1.9*s), zinc, 0,.22*s,0); add(new THREE.BoxGeometry(2.4*s,.1*s,1.1*s), blk, 0,.47*s,0); }
         else if(kind==='jet'){ add(new THREE.CylinderGeometry(.9*s,1.1*s,.7*s,16), blk, 0,.35*s,0); add(new THREE.SphereGeometry(.55*s,12,8), M(0x9aa3ad,.6,.3), 0,.75*s,0); }
@@ -1064,7 +1069,7 @@
         else if(kind==='clip'){ add(new THREE.CylinderGeometry(1.25*s,1.25*s,.28*s,24), pla, 0,.14*s,0); add(new THREE.CylinderGeometry(.5*s,.5*s,.45*s,14), M(0xbdb7a4,0,.8), 0,.45*s,0); add(new THREE.CylinderGeometry(.35*s,.55*s,2.4*s,10), pla, 0,-1.2*s,0); }
         else { add(new THREE.BoxGeometry(2.6*s,1.3*s,1.7*s), blk, 0,.65*s,0); add(new THREE.BoxGeometry(1.3*s,.45*s,.9*s), M(0xff8a1a,0,.6), 0,1.5*s,0); add(new THREE.CylinderGeometry(.28*s,.28*s,3*s,8), blk, 0,.7*s,2.3*s).rotation.x = Math.PI/2; }
         let ring = null;
-        if(sp.ring!==false){ ring = new THREE.Mesh(own(new THREE.TorusGeometry(1.9*s,.14*s,8,36)), own(new THREE.MeshBasicMaterial({color:0xffd60a, transparent:true, opacity:.95, depthTest:false}))); ring.rotation.x = Math.PI/2; ring.position.y = .4*s; ring.renderOrder = 20; outer.add(ring); }
+        if(sp.ring!==false){ ring = new THREE.Mesh(own(new THREE.TorusGeometry(1.9*s,.14*s,8,36)), own(new THREE.MeshBasicMaterial({color:sp.color||0xffd60a, transparent:true, opacity:.95, depthTest:false}))); ring.rotation.x = Math.PI/2; ring.position.y = .4*s; ring.renderOrder = 20; outer.add(ring); }
         outer.position.copy(sp.point); outer.quaternion.setFromUnitVectors(V(0,1,0), ax); if(sp.along){ const xa = V(1,0,0).applyQuaternion(outer.quaternion), al = sp.along.clone().addScaledVector(ax, -sp.along.dot(ax)); if(al.lengthSq()>1e-6){ al.normalize(); let ang = Math.acos(Math.max(-1,Math.min(1,xa.dot(al)))); if(xa.clone().cross(al).dot(ax)<0) ang = -ang; outer.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(ax, ang)); } } scene.add(outer); draw();
         const F = {obj:outer, point:sp.point.toArray(), axis:ax.toArray(), kind, size:s,
           turn(r){ inner.rotation.y = r; draw(); }, lift(d){ inner.position.y = d; draw(); },
@@ -1101,10 +1106,26 @@
             out.push({point:V(T[0]+u*(T[3]-T[0])+v*(T[6]-T[0]), T[1]+u*(T[4]-T[1])+v*(T[7]-T[1]), T[2]+u*(T[5]-T[2])+v*(T[8]-T[2])), normal:V(T[9],T[10],T[11])}); }
           return out; },
         tint(hex, op){   // vetro ben visibile nella vista di lavoro: azzurro semi-trasparente (si ripristina all'uscita)
-          meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass') return; restore.push([m, m.material]);
+          meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass' || m.parent!==parts[o.part]) return; restore.push([m, m.material]);
             m.material = new THREE.MeshBasicMaterial({color:hex||0x7fd0ff, transparent:true, opacity:op||.45, side:THREE.DoubleSide, depthWrite:false, clippingPlanes:clipPl}); }); draw(); },
         pane(v){   // vetro del pezzo: opacità (0 = tolto). Il tocco continua a funzionare
           meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass' || !m.parent || m.parent!==parts[o.part]) return; m.visible = v>0; if(v>0 && m.material.isMeshBasicMaterial) m.material.opacity = v; }); restore.length && draw(); },
+        lift(dx, dy){   // sposta il vetro vero del pezzo (in pixel sullo schermo)
+          const r = canvas.getBoundingClientRect(), k = 2*camera.position.distanceTo(center)*Math.tan(camera.fov*Math.PI/360)/(r.height||1);
+          const mv = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0).multiplyScalar(dx*k).add(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1).multiplyScalar(-dy*k));
+          meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass' || m.parent!==parts[o.part]) return; if(!m.userData.m0){ m.userData.m0 = m.matrix.clone(); cleanups.push(()=>{ m.matrix.copy(m.userData.m0); m.matrixWorldNeedsUpdate = true; delete m.userData.m0; }); }
+            m.matrix.copy(m.userData.m0).premultiply(new THREE.Matrix4().makeTranslation(mv.x, mv.y, mv.z)); m.matrixWorldNeedsUpdate = true; }); draw(); },
+        ghostNear(margin){   // trasparente solo la zona di carrozzeria intorno al pezzo: il resto dell'auto resta pieno
+          const bb = new THREE.Box3(); meshesW.forEach(m=>{ if(m.parent!==parts[o.part]) return; const b = bounds3(m); bb.union(b); }); if(bb.isEmpty()) return; bb.expandByScalar(margin==null ? .16 : margin);
+          const cut = (mt, inside)=>{ const c = mt.clone(), prev = mt.onBeforeCompile; c.onBeforeCompile = (sh, rd)=>{ if(prev) prev.call(c, sh, rd); sh.uniforms.uGLo = {value:bb.min}; sh.uniforms.uGHi = {value:bb.max};
+              sh.vertexShader = 'varying vec3 vGW;\n'+sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vGW = (modelMatrix*vec4(transformed,1.0)).xyz;');
+              sh.fragmentShader = 'varying vec3 vGW; uniform vec3 uGLo; uniform vec3 uGHi;\n'+sh.fragmentShader.replace('void main() {', 'void main() {\n bool gIn = all(greaterThan(vGW,uGLo)) && all(lessThan(vGW,uGHi)); if('+(inside ? '!gIn' : 'gIn')+') discard;'); };
+            c.customProgramCacheKey = ()=>'near'+(inside?1:0)+(mt.customProgramCacheKey ? mt.customProgramCacheKey() : ''); return c; };
+          for(const id in parts){ if(keep.has(id) || !parts[id].visible) continue; parts[id].children.slice().forEach(m=>{ if(!m.isMesh || !bounds3(m).intersectsBox(bb)) return;
+            const orig = m.material, solid = cut(orig, false), gh = cut(orig, true); gh.transparent = true; gh.opacity = .16; gh.depthWrite = false; if('transmission' in gh) gh.transmission = 0;
+            const twin = new THREE.Mesh(m.geometry, gh); twin.raycast = ()=>{}; twin.renderOrder = 2; m.material = solid; m.add(twin);
+            cleanups.push(()=>{ m.remove(twin); m.material = orig; solid.dispose(); gh.dispose(); }); }); }
+          draw(); },
         mode(m){ const wk = m!=='orbit'; controls.enabled = !locked || m==='orbit'; controls.enableRotate = !wk; controls.enableZoom = true; controls.enablePan = wk; controls.screenSpacePanning = true;
           controls.touches = wk ? {ONE:-1, TWO:THREE.TOUCH.DOLLY_PAN} : {ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_ROTATE}; controls.mouseButtons = wk ? {LEFT:-1, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN} : {LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN}; canvas.style.cursor = wk ? 'crosshair' : 'grab'; },
         zoom(f){ const off = camera.position.clone().sub(controls.target), r = off.length(), r2 = Math.max(controls.minDistance||.2, Math.min(controls.maxDistance||50, r/f)); camera.position.copy(controls.target).addScaledVector(off.normalize(), r2); controls.update(); draw(); },
@@ -1199,7 +1220,7 @@
           const to = (tgt ? vv(tgt) : controls.target).clone(), d = vv(dirv).clone().normalize(), from = camera.position.clone(), t0 = controls.target.clone(), end = to.clone().addScaledVector(d, dist), st = performance.now(), T = ms==null ? 500 : ms;
           return new Promise(res=>{ const step = ()=>{ const k = T<=0 ? 1 : Math.min(1, (performance.now()-st)/T), e = k<.5 ? 2*k*k : 1-Math.pow(-2*k+2,2)/2;
             controls.target.lerpVectors(t0, to, e); camera.position.lerpVectors(from, end, e); controls.update(); draw(); if(k<1 && working) setTimeout(step, 16); else res(); }; step(); }); },
-        bolt(spec){ return mkFastener({kind:spec.kind, size:spec.size, ring:spec.ring, point:vv(spec.point), axis:vv(spec.axis), along:spec.along ? vv(spec.along) : null}); },
+        bolt(spec){ return mkFastener({kind:spec.kind, size:spec.size, ring:spec.ring, color:spec.color, point:vv(spec.point), axis:vv(spec.axis), along:spec.along ? vv(spec.along) : null}); },
         shot(w, h){ renderer.render(scene, camera); const c2 = document.createElement('canvas'); c2.width = w||320; c2.height = h||180; const x = c2.getContext('2d'); x.drawImage(canvas, 0, 0, c2.width, c2.height); try{ return c2.toDataURL('image/jpeg', .72); }catch(_){ return ''; } },
         detach(off, ms, rot){   // il pezzo si stacca e si sposta di off (vettore mondo)
           off = vv(off); const T = ms||1500, st = performance.now(), base = clipPl.map(p=>p.constant), ids = [...keep];

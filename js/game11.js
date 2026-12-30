@@ -1,5 +1,5 @@
 /* ===== GAME 11: CAMBIO CRISTALLI 3D (parabrezza e lunotto) =====
-   Fasi: valutazione, protezioni, smontaggio accessori, sensori, ago e filo, ventose, raschiatura, pulizia, primer, cordolo, posa, rimontaggio, ADAS, prova e consegna. */
+   Fasi: protezioni, smontaggio accessori, sensori, ago e filo, ventose, raschiatura, pulizia, primer, cordolo, posa, rimontaggio, ADAS, prova e consegna. */
 (function(){
   const LAB = window.LAB, G2 = LAB.g2, K = G2.stepKit, esc = K.esc;
   const easy = ()=>!!G2.easy;
@@ -80,18 +80,19 @@
   const label = (g, p, t)=>{ const e = sv('text', {x:p[0], y:p[1], 'text-anchor':'middle', 'font-size':13, 'font-weight':700, fill:'#fff', stroke:'#111', 'stroke-width':3, 'paint-order':'stroke'}, g); e.textContent = t; };
   const range = (a, b)=>Array.from({length:b-a+1}, (_,i)=>a+i);
 
+  /* bordo vero del vetro in 3D: punti appoggiati sulla cornice, segue l'auto (niente sagome disegnate) */
+  const ring3d = (sc, color, size, alpha)=>{ const D = sc.w.dots(sc.loop.length+4, color, size), ix = sc.loop.map(p=>D.add(p.point, p.normal, alpha)); sc.w.redraw();
+    return {set(i, a){ D.setAlpha(ix[((i%ix.length)+ix.length)%ix.length], a); sc.w.redraw(); }, remove(){ D.remove(); sc.w.redraw(); }}; };
+
   /* ---------- accessori del vetro, visibili sul pezzo ---------- */
   const makeParts = sc=>{
     if(sc.parts) return sc.parts;
     const {at, pr, rear, loop} = sc, P = {};
     const item = (id, name, anchor, draw)=>{ const it = {id, name, anchor, off:false};
       it.layer = sc.add(g=>{ if(it.off) return; draw(g, pr); }); P[id] = it; return it; };
-    /* guarnizione e modanature: tratti del bordo */
+    /* guarnizione e modanature: sono quelle vere dell'auto, si toccano i punti gialli sul bordo */
     const ys = loop.map(p=>p.point.y), top = ys.indexOf(Math.max(...ys)), n = loop.length, q = Math.round(n/4);
-    ['Guarnizione superiore','Modanatura laterale','Guarnizione inferiore','Modanatura laterale'].forEach((name,k)=>{
-      const ix = range(top+k*q-Math.floor(q/2)+n+1, top+k*q+Math.floor(q/2)+n-1);
-      item('g'+k, name, loop[(top+k*q)%n].point, g=>{ line(g, sc.path(ix), '#0b0b0c', 11); line(g, sc.path(ix), k%2 ? '#aeb4bd' : '#3a3d42', 4); });
-    });
+    ['Guarnizione superiore','Modanatura laterale','Guarnizione inferiore','Modanatura laterale'].forEach((name,k)=>item('g'+k, name, loop[(top+k*q)%n].point, ()=>{}));
     const wiper = (id, name, base, mid, a, b)=>item(id, name, at(mid[0],mid[1]), g=>{
       const B = pr(at(base[0],base[1])), M = pr(at(mid[0],mid[1])), A = pr(at(a[0],a[1])), C = pr(at(b[0],b[1]));
       seg(g, B, M, '#111316', 7); seg(g, B, M, '#4a4f57', 2); seg(g, A, C, '#08090a', 9); seg(g, A, C, '#8b9199', 2); dot(g, B, 8, '#23272e', {stroke:'#cfd4da','stroke-width':2}); });
@@ -133,21 +134,6 @@
   const hotLayer = (sc, list, fn)=>{ const g = sv('g', {}, sc.svg), els = list.map(it=>{ const h = sv('g', {}, g); hot(h, [0,0], ()=>fn(it)); return h; }); let alive = true;
     const tick = ()=>{ if(!alive || !g.isConnected) return; list.forEach((it,i)=>{ if(it.hidden()) els[i].style.display = 'none'; else { els[i].style.display = ''; const p = sc.pr(it.anchor), o = it.shift ? it.shift() : [0,0]; els[i].setAttribute('transform', 'translate('+(p[0]+o[0])+' '+(p[1]+o[1])+')'); } }); requestAnimationFrame(tick); };
     tick(); return ()=>{ alive = false; g.remove(); }; };
-
-  /* ---- 1. valutazione del danno con la moneta da 2 euro ---- */
-  const damageStep = rear=>({name:'Valutazione del danno', tip:'Se la crepa è <b>più grande di una moneta da 2 euro</b> o è davanti agli occhi di chi guida, il vetro <b>si cambia</b>.', layout:'full', enter(S){
-    const sc = makeScene(S, rear); makeParts(sc); makeSensors(sc);
-    const ui = panel(S, null, '<b>Trascina la moneta da 2 €</b> sopra la crepa per misurarla.');
-    const c = sc.at(-.25,.55); let coin = null, ok = false, drag = false;
-    sc.crack = sc.add(g=>{ const p = sc.pr(c); [[52,-18],[38,30],[-47,22],[-35,-33],[8,-46],[-6,44]].forEach(([dx,dy])=>line(g, 'M'+p[0]+' '+p[1]+'L'+(p[0]+dx*.5+5)+' '+(p[1]+dy*.5-4)+'L'+(p[0]+dx)+' '+(p[1]+dy), '#fff', 2.2)); dot(g, p, 5, '#fff'); });
-    const cg = sv('g', {}, sc.svg); cg.style.pointerEvents = 'auto'; cg.style.cursor = 'grab'; cg.style.touchAction = 'none';
-    dot(cg, [0,0], 28, '#d9b44a', {stroke:'#c9ccd1','stroke-width':8}); label(cg, [0,5], '2 €');
-    const place = ()=>{ const r = sc.svg.getBoundingClientRect(); if(!coin) coin = [44, r.height-60]; cg.setAttribute('transform','translate('+coin[0]+' '+coin[1]+')'); };
-    setTimeout(place, 200);
-    cg.addEventListener('pointerdown', e=>{ e.preventDefault(); drag = true; cg.setPointerCapture(e.pointerId); });
-    cg.addEventListener('pointermove', e=>{ if(!drag) return; const r = sc.svg.getBoundingClientRect(); coin = [e.clientX-r.left, e.clientY-r.top]; place(); });
-    cg.addEventListener('pointerup', ()=>{ drag = false; if(ok) return; const p = sc.pr(c); if(Math.hypot(coin[0]-p[0], coin[1]-p[1])<40){ ok = true; done(S, ui, 'La crepa è più grande della moneta: il vetro si sostituisce.', ()=>cg.remove()); } });
-  }});
 
   /* ---- 3. tergicristalli, guarnizioni, modanature, specchietto ---- */
   const removeStep = (o)=>({name:o.name, tip:o.tip, layout:'full', enter(S){
@@ -197,17 +183,18 @@
     const bar = document.createElement('div');
     bar.style.cssText = 'position:absolute;left:4%;right:4%;bottom:12px;z-index:6;background:rgba(20,23,28,.9);border-radius:16px;padding:8px 12px;color:#fff;font-weight:700;touch-action:none;user-select:none;-webkit-user-select:none';
     bar.innerHTML = '<div style="display:flex;justify-content:space-between;font-size:13px"><span>◀ tira da DENTRO</span><span>tira da FUORI ▶</span></div><div class="tr" style="position:relative;height:36px;margin-top:4px;background:#3a3f48;border-radius:18px;cursor:grab"><i style="position:absolute;top:2px;width:32px;height:32px;margin-left:-16px;border-radius:50%;background:#ffd60a;left:50%"></i></div>';
-    sc.w.canvas.parentNode.appendChild(bar); sc.w.pan(0, -.14);
+    sc.w.canvas.parentNode.appendChild(bar); sc.w.zoom(.82);
     const tr = bar.querySelector('.tr'), knob = tr.querySelector('i');
     const need = easy() ? 6 : 24; let x = .5, side = 0, strokes = 0, down = false, fin = false;
     const move = e=>{ const r = tr.getBoundingClientRect(); x = Math.max(.06, Math.min(.94, (e.clientX-r.left)/r.width)); knob.style.left = (x*100)+'%';
       const s = x<.22 ? -1 : x>.78 ? 1 : 0; if(!s || s===side || fin) return; if(side) strokes++; side = s;
-      ui.count.textContent = 'Perimetro tagliato: '+Math.round(strokes/need*100)+'%'; S.progress(strokes/need);
-      if(strokes>=need){ fin = true; done(S, ui, 'Sigillante tagliato tutto intorno: il vetro è libero.', ()=>{ bar.remove(); wire.remove(); cut.remove(); sc.w.pan(0, .14); }); } };
+      grow(); ui.count.textContent = 'Perimetro tagliato: '+Math.round(strokes/need*100)+'%'; S.progress(strokes/need);
+      if(strokes>=need){ fin = true; done(S, ui, 'Sigillante tagliato tutto intorno: il vetro è libero.', ()=>{ bar.remove(); wire.remove(); cut.remove(); sc.w.zoom(1/.82); }); } };
     tr.addEventListener('pointerdown', e=>{ e.preventDefault(); down = true; tr.setPointerCapture(e.pointerId); move(e); });
     tr.addEventListener('pointermove', e=>{ if(down) move(e); });
     ['pointerup','pointercancel'].forEach(ev=>tr.addEventListener(ev, ()=>{ down = false; }));
-    const cut = sc.add(g=>{ line(g, sc.path(range(0,n-1), true), '#111', 7); const k = Math.round(strokes/need*n); if(k>0) line(g, sc.path(range(start, start+k)), '#34c759', 5); });
+    const cut = ring3d(sc, '#34c759', .04, 0); let shown = 0;
+    const grow = ()=>{ const k = Math.min(n, Math.round(strokes/need*n)); for(;shown<k;shown++) cut.set(start+shown, 1); };
     const wire = sc.add(g=>{ const k = start+Math.round(strokes/need*n), p = sc.pr(sc.loop[k%n].point), c = sc.center(), d = [c[0]-p[0], c[1]-p[1]], l = Math.hypot(d[0],d[1])||1, u = [d[0]/l, d[1]/l], v = [-u[1], u[0]], s = (x-.5)*90;
       const inP = [p[0]+u[0]*(70-s), p[1]+u[1]*(70-s)+v[1]*s*.3], outP = [p[0]-u[0]*(70+s), p[1]-u[1]*(70+s)-v[1]*s*.3];
       line(g, 'M'+inP.join(' ')+'L'+p.join(' ')+'L'+outP.join(' '), '#ffd60a', 3, {'stroke-dasharray':'9 4', 'stroke-dashoffset':s});
@@ -223,19 +210,19 @@
     const cups = [sc.at(-.45,.5), sc.at(.45,.5)], on = [false,false];
     let off = o.back ? null : [0,0], drag = null, fin = false;
     const home = ()=>[0,0], away = ()=>{ const r = sc.svg.getBoundingClientRect(), c = sc.center(); return [0, Math.min(-90, 20-c[1]+r.height*.16)]; };
-    const glassG = sv('g', {}, sc.svg), body = sv('path', {fill:'rgba(127,208,255,.5)', stroke:'#eaf7ff', 'stroke-width':3}, glassG), cupG = sv('g', {}, glassG);
+    const glassG = sv('g', {}, sc.svg), body = sv('path', {fill:'transparent'}, glassG), cupG = sv('g', {}, glassG);
     body.style.touchAction = 'none'; body.style.cursor = 'grab';
     let alive = true;
-    const tick = ()=>{ if(!alive || !glassG.isConnected) return; if(!off) off = away(); body.setAttribute('d', sc.path(range(0,sc.loop.length-1), true)); glassG.setAttribute('transform','translate('+off[0]+' '+off[1]+')');
+    const tick = ()=>{ if(!alive || !glassG.isConnected) return; if(!off) off = away(); body.setAttribute('d', sc.path(range(0,sc.loop.length-1), true)); glassG.setAttribute('transform','translate('+off[0]+' '+off[1]+')'); sc.off = off; sc.w.lift(off[0], off[1]);
       cupG.textContent = ''; cups.forEach((c,i)=>{ const p = sc.pr(c); if(on[i]){ dot(cupG, p, 24, '#1d2025', {stroke:'#555c66','stroke-width':4}); sv('rect', {x:p[0]-5, y:p[1]-30, width:10, height:34, rx:5, fill:'#e53935'}, cupG); } }); requestAnimationFrame(tick); };
-    sc.w.pane(o.back ? 0 : .5); tick();
+    sc.w.pane(.42); tick();
     const hots = hotLayer(sc, cups.map((c,i)=>({i, anchor:c, shift:()=>off||[0,0], hidden:()=>on[i]})), it=>{ if(!check()) return; on[it.i] = true; S.progress(on.filter(Boolean).length*.25);
       if(on[0] && on[1]){ body.style.pointerEvents = 'auto'; ui.fb.className = 'gm-fb ok'; ui.fb.textContent = o.back ? 'Ventose attaccate: ora porta il vetro nella sua sede.' : 'Ventose attaccate: ora solleva il vetro trascinandolo verso l\'alto.'; } });
     let from = null;
     body.addEventListener('pointerdown', e=>{ if(!on[0] || !on[1] || fin) return; e.preventDefault(); drag = true; body.setPointerCapture(e.pointerId); from = [e.clientX-off[0], e.clientY-off[1]]; });
     body.addEventListener('pointermove', e=>{ if(drag) off = [e.clientX-from[0], e.clientY-from[1]]; });
     body.addEventListener('pointerup', ()=>{ if(!drag || fin) return; drag = false; const d = Math.hypot(off[0], off[1]);
-      if(o.back ? d<30 : d>70){ fin = true; if(o.back){ off = home(); sc.w.pane(.5); } hots(); done(S, ui, o.after, ()=>{ alive = false; glassG.remove(); if(o.done) o.done(sc); }); if(!o.back) off = [off[0]*1.6, off[1]*1.6]; }
+      if(o.back ? d<30 : d>70){ fin = true; if(o.back){ off = home(); sc.w.pane(.42); } hots(); done(S, ui, o.after, ()=>{ alive = false; glassG.remove(); if(o.done) o.done(sc); sc.off = null; sc.w.lift(0, 0); }); if(o.back) sc.w.lift(0, 0); if(!o.back) off = [off[0]*1.6, off[1]*1.6]; }
       else if(o.back){ ui.fb.className = 'gm-fb bad'; ui.fb.textContent = 'Non è ancora allineato: porta il vetro esattamente sulla cornice.'; } });
   }});
 
@@ -245,12 +232,15 @@
     const hit = new Array(n).fill(false); let k = 0, fin = false, lastW = 0, pos = null;
     const need = Math.floor(n*(easy() ? .35 : o.need));
     sc.w.pane(o.pane);
-    const L = sc.add(g=>{
-      if(o.old) hit.forEach((h,i)=>{ if(!h) line(g, sc.path([i,i+1]), o.old, o.oldW||9); });
-      if(o.under) line(g, sc.path(range(0,n-1), true), o.under, 6);
-      if(!o.old && !o.under) line(g, sc.path(range(0,n-1), true), '#ffd60a', 2, {'stroke-dasharray':'6 6'});
-      if(o.paint) hit.forEach((h,i)=>{ if(h) line(g, sc.path([i,i+1]), o.paint, o.paintW||6); });
-      if(pos && o.icon){ const t = sv('text', {x:pos[0]+14, y:pos[1]-14, 'font-size':30}, g); t.textContent = o.icon; } });
+    const R = [];
+    const mk = (c, sz, al)=>{ const r = ring3d(sc, c, sz, al); R.push(r); return r; };
+    if(o.under) mk(o.under, .035, 1);
+    const oldR = o.old ? mk(o.old, (o.oldW||9)*.005, 1) : null;
+    if(!o.old && !o.under) mk('#ffd60a', .018, .9);
+    const paintR = o.paint ? mk(o.paint, (o.paintW||6)*.0065, 0) : null;
+    const mark = i=>{ if(oldR) oldR.set(i, 0); if(paintR) paintR.set(i, 1); };
+    const icon = sc.add(g=>{ if(pos && o.icon){ const t = sv('text', {x:pos[0]+14, y:pos[1]-14, 'font-size':30}, g); t.textContent = o.icon; } });
+    const L = {remove(){ R.forEach(r=>r.remove()); icon.remove(); }};
     const upd = ()=>{ ui.count.textContent = o.label+': '+Math.min(100, Math.round(k/need*100))+'%'; S.progress(Math.min(1, k/need)); }; upd();
     /* fascia invisibile lungo il bordo: il dito si misura sullo schermo, così risponde in ogni punto (fuori dalla fascia si gira il pezzo) */
     const band = sv('path', {fill:'none', stroke:'transparent', 'stroke-width':56, 'stroke-linejoin':'round'}, sc.svg);
@@ -262,8 +252,8 @@
       const near = []; let best = 1e9; sc.loop.forEach((p,i)=>{ const q = sc.pr(p.point), d = Math.hypot(q[0]-x, q[1]-y); best = Math.min(best,d); if(d<28) near.push(i); });
       if(!near.length){ if(o.strict && best>42 && now-lastW>2000){ lastW = now; S.mistake(o.strict); } return; }
       if(!check()) return; pos = [x,y]; S.closePanel();
-      near.forEach(i=>{ if(!hit[i]){ hit[i] = true; k++; } }); upd();
-      if(k>=need){ fin = true; alive = false; band.remove(); hit.fill(true); pos = null; done(S, ui, o.after, ()=>{ if(!o.keep) L.remove(); else sc[o.keep] = L; o.done && o.done(sc); }); }
+      near.forEach(i=>{ if(!hit[i]){ hit[i] = true; k++; mark(i); } }); upd();
+      if(k>=need){ fin = true; alive = false; band.remove(); hit.forEach((h,i)=>{ if(!h) mark(i); }); hit.fill(true); pos = null; if(o.keep) icon.remove(); done(S, ui, o.after, ()=>{ if(!o.keep) L.remove(); else sc[o.keep] = L; o.done && o.done(sc); }); }
     };
     band.addEventListener('pointerdown', e=>{ e.preventDefault(); down = true; try{ band.setPointerCapture(e.pointerId); }catch(_){} touch(e); });
     band.addEventListener('pointermove', e=>{ if(down) touch(e); });
@@ -283,6 +273,8 @@
   G2.playGlass = function(cx, part, lvInfo, hooks){
     const {CLIP} = cx, {shuffle:_s} = K, part0 = part.replace(/_l$/,''), rear = part0==='rearwindow', lvl = (hooks && hooks.lvl) | 0;
     const need = Math.min(.95, .8+lvl*.04), glassName = rear ? 'lunotto' : 'parabrezza';
+    const addCrack = sc=>{ if(sc.cracked) return; sc.cracked = true; const c = sc.at(-.25,.55);
+      sc.crack = sc.add(g=>{ const q = sc.pr(c), o = sc.off || [0,0], p = [q[0]+o[0], q[1]+o[1]]; [[34,-12],[25,20],[-31,15],[-23,-22],[5,-30],[-4,29]].forEach(([dx,dy])=>line(g, 'M'+p[0]+' '+p[1]+'L'+(p[0]+dx*.5+3)+' '+(p[1]+dy*.5-3)+'L'+(p[0]+dx)+' '+(p[1]+dy), '#fff', 1.6)); dot(g, p, 3.5, '#fff'); }); };
     /* telo di protezione: si sceglie il telo, lo si stende col dito (pellicola trasparente) su plancia e sedili, poi lo si fissa tenendo premuto 1 secondo sui punti gialli */
     const PRE = {name:'Prepara il lavoro', tip:'Prima del vetro si <b>copre tutto con il telo</b>: <b>plancia</b> e <b>sedili</b>, perché schegge, filo e adesivo li rovinano.', layout:'full', enter(S){
       const w = S.w, TOOLS = [['telo','🧺','Telo trasparente di protezione e nastro di carta','Copre plancia e sedili'],['nulla','🚫','Niente: il vetro non sporca','Schegge e adesivo rovinano la plancia'],['giornale','🗞️','Giornale sparso','Si sposta e lascia inchiostro']],
@@ -292,7 +284,9 @@
       const pts = []; ['int_dash','int_seats'].forEach(pid=>{ const ext = w.frame.ext; for(let i=0;i<=28;i++) for(let j=0;j<=20;j++){ const sp = w.surfaceOf && w.surfaceOf((-1.1+2.2*i/28)*ext.u, (-1.1+2.2*j/20)*ext.v, pid); if(sp) pts.push(sp); } });
       for(let k=0; pts.length<80 && k<400; k++){ const sp = G2.glassPick(w, 'cover'); if(sp) pts.push(sp); }
       /* solo i punti che si vedono davvero da questa vista (quelli coperti non si possono toccare col dito) */
-      { const seen = pts.filter(sp=>{ const q = w.project(sp.point), r = w.canvas.getBoundingClientRect(); if(q.x<r.left+24 || q.x>r.right-24 || q.y<r.top+56 || q.y>r.bottom-24) return false; const h = w.pick({clientX:q.x, clientY:q.y}); return h && h.point.distanceTo(sp.point)<.08; }); if(seen.length>=20){ pts.length = 0; seen.forEach(q=>pts.push(q)); } }
+      { const poly = makeScene(S, rear).loop.map(p=>{ const q = w.project(p.point), r = w.canvas.getBoundingClientRect(); return [q.x-r.left, q.y-r.top]; });
+        const inGlass = (x,y)=>{ let c = false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const a = poly[i], b = poly[j]; if((a[1]>y)!==(b[1]>y) && x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) c = !c; } return c; };
+        const seen = pts.filter(sp=>{ const q = w.project(sp.point), r = w.canvas.getBoundingClientRect(); if(q.x<r.left+24 || q.x>r.right-24 || q.y<r.top+56 || q.y>r.bottom-24) return false; const h = w.pick({clientX:q.x, clientY:q.y}); return h && h.point.distanceTo(sp.point)<.08 && inGlass(q.x-r.left, q.y-r.top); }); if(seen.length>=12){ pts.length = 0; seen.forEach(q=>pts.push(q)); } }
       const sheet = w.dots(pts.length+20, '#e4f2ff', .15), items = pts.map(sp=>({sp, laid:false, i:sheet.add(sp.point, sp.normal, 0)})).filter(t=>t.i>=0);
       const spread = (n, minD)=>{ const out = []; items.slice().sort(()=>Math.random()-.5).forEach(t=>{ if(out.length<n && out.every(o=>o.sp.point.distanceTo(t.sp.point)>minD)) out.push(t); }); return out; };
       const fixG = w.dots(60, '#ffd60a', .085), fixD = w.dots(60, '#34c759', .09), hold = w.dots(12, '#ff9500', .09);
@@ -346,7 +340,7 @@
       tools:[['primer','🖌️','Primer per vetri e cornice','Prepara le superfici'],['acqua','💧','Acqua e sapone','Lascia umidità'],['vernice','🎨','Vernice spray','Il sigillante non tiene']], why:{acqua:'Acqua e sapone lasciano umidità: serve il primer.', vernice:'Sopra la vernice spray il sigillante non tiene.'}});
     const BEAD = edgeStep({rear, name:'Sigillante nuovo', tip:'Con la <b>pistola</b> si stende un cordolo <b>continuo e triangolare</b> di sigillante poliuretanico, <b>solo lungo il bordo</b>.', note:'Scegli l\'attrezzo e <b>segui solo il bordo</b> con il dito.', pane:0, need:.95, label:'Cordolo', under:'#64b5f6', paint:'#0b0b0c', paintW:9, icon:'🔫', keep:'bead', strict:'Il sigillante va messo solo lungo il bordo.', after:'Cordolo continuo: ora si posa il vetro.',
       tools:[['pistola','🔫','Pistola con sigillante poliuretanico','Cordolo triangolare continuo'],['bagno','🧴','Silicone da bagno','Non regge il vetro'],['colla','🧷','Colla universale','Non è per vetri']], why:{bagno:'Il silicone da bagno non è strutturale: in un urto il vetro si stacca.', colla:'La colla universale non è fatta per i vetri.'}});
-    const IN = cupsStep({rear, back:true, name:'Posa il vetro nuovo', tip:'Il <b>'+glassName+' nuovo</b> si posa con le <b>ventose</b>, in due persone, preciso sulla cornice.', after:'Vetro posato sul cordolo.', done:sc=>{ sc.noGlass = false; sc.w.pane(.5); if(sc.bead){ sc.bead.remove(); sc.bead = null; } }});
+    const IN = cupsStep({rear, back:true, name:'Posa il vetro nuovo', tip:'Il <b>'+glassName+' nuovo</b> si posa con le <b>ventose</b>, in due persone, preciso sulla cornice.', after:'Vetro posato sul cordolo.', done:sc=>{ sc.noGlass = false; sc.w.pane(.42); if(sc.bead){ sc.bead.remove(); sc.bead = null; } }});
     const TAPE = {name:'Nastro di fissaggio', tip:'Il vetro si ferma con il <b>nastro adesivo</b> perché non scivoli mentre il sigillante indurisce.', layout:'full', enter(S){
       const sc = makeScene(S, rear), ui = panel(S, null, '<b>Tocca i cerchi gialli</b> per mettere i nastri.'), n = sc.loop.length;
       const pts = [0,1,2,3].map(k=>({i:Math.round(n*(k+.5)/4)%n, on:false}));
@@ -364,12 +358,12 @@
     const WATER = edgeStep({rear, name:'Prova di tenuta', tip:'Si controlla che <b>non entri acqua o aria</b>: acqua a bassa pressione sul bordo.', note:'Scegli come provi e <b>passa su tutto il bordo</b>.', pane:.5, need, label:'Controllato', paint:'#4fc3f7', paintW:4, icon:'💧', after:'Nessuna infiltrazione.',
       tools:[['acqua','🚿','Acqua a bassa pressione','Mostra le infiltrazioni senza stressare il sigillante'],['idro','💦','Idropulitrice ad alta pressione','Può rovinare il cordolo fresco'],['occhio','👀','Solo un\'occhiata','Non scopre le infiltrazioni']], why:{idro:'L\'alta pressione può aprire il cordolo ancora fresco.', occhio:'A occhio non si scoprono le infiltrazioni.'}});
 
-    const steps = [damageStep(rear), PRE, WIP, TRIM, SENS, needleStep(rear), wireStep(rear), OUT, SCRAPE, CLEAN, PRIM, BEAD, IN, TAPE, BACK, SENSB];
+    const steps = [PRE, WIP, TRIM, SENS, needleStep(rear), wireStep(rear), OUT, SCRAPE, CLEAN, PRIM, BEAD, IN, TAPE, BACK, SENSB];
     if(!rear) steps.push(ADAS);
     steps.push(DRY, WATER, adviceStep());
     /* all'inizio di ogni passo: vetro azzurro ben visibile e accessori già disegnati */
-    steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ if(S.w) S.w.__part = part; try{ if(S.w && S.w.tint && !S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .5); } }catch(_){} return e0.apply(this, arguments); }; });
-    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? 'Lunotto' : lvInfo.n), workLabel:'🪟 Lavora', part, view:rear ? 'glass_rear' : 'glass_front', zoom:.92, clip:CLIP[part0]||null, also:['int_dash','int_seats'], steps, paint:{...cx.paint},
+    steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ if(S.w){ S.w.__part = part; if(!S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .42); S.w.ghostNear(.14); } addCrack(makeScene(S, rear)); } return e0.apply(this, arguments); }; });
+    return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? 'Lunotto' : lvInfo.n), workLabel:'🪟 Lavora', part, context:true, view:rear ? 'glass_rear' : 'glass_front', zoom:.84, clip:CLIP[part0]||null, also:['int_dash','int_seats'], steps, paint:{...cx.paint},
       onFinish:(stars)=>{ document.querySelectorAll('svg.gm-glass').forEach(x=>x.remove()); hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
   };
 })();
