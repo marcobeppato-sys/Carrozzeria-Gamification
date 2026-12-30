@@ -1092,6 +1092,23 @@
           const idOf = h=>{ for(const id in parts) if(parts[id]===h.object.parent) return id; return null; };
           return hitInfo(ray.intersectObjects(meshesW,false).find(h=>idOf(h)===pid && !clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4))); },
         dots(n, color, sizeM){ return mkLayer(n, color, sizeM); },
+        /* segni del carteggio: metallo opacizzato con graffi incrociati, restano sul pezzo fino a fine lavoro */
+        scratches(max){
+          const geo = own(new THREE.BufferGeometry()), pos = new Float32Array(max*18), col = new Float32Array(max*18);   // ogni graffio è un nastrino sottile (due triangoli)
+          geo.setAttribute('position', new THREE.BufferAttribute(pos,3)); geo.setAttribute('color', new THREE.BufferAttribute(col,3)); geo.setDrawRange(0,0);
+          const mat = own(new THREE.MeshBasicMaterial({vertexColors:true, transparent:true, opacity:.9, depthWrite:false, side:THREE.DoubleSide}));
+          const ms = new THREE.Mesh(geo, mat); ms.frustumCulled = false; ms.renderOrder = 40; scene.add(ms); cleanups.push(()=>scene.remove(ms));
+          const COL = ['#ffffff','#e1e6ea','#4a5058','#24292f'].map(c=>new THREE.Color(c)); let n = 0;
+          return { add(p, nrm, k){
+              const t1 = V().crossVectors(nrm, Math.abs(nrm.y)<.9 ? V(0,1,0) : V(1,0,0)).normalize(), t2 = V().crossVectors(nrm, t1);
+              for(let s=0;s<(k||1) && n<max;s++){
+                const an = (Math.random()<.5 ? -.55 : .55) + (Math.random()-.5)*.5, d = t1.clone().multiplyScalar(Math.cos(an)).addScaledVector(t2, Math.sin(an)), len = .025+Math.random()*.035;
+                const w2 = V().crossVectors(nrm, d).normalize().multiplyScalar(.0014);
+                const c = p.clone().addScaledVector(nrm, .0055).addScaledVector(t1, (Math.random()-.5)*.035).addScaledVector(t2, (Math.random()-.5)*.035);
+                const a = c.clone().addScaledVector(d, -len/2), b = c.addScaledVector(d, len/2), cc = COL[Math.floor(Math.random()*COL.length)];
+                [a.clone().add(w2), a.clone().sub(w2), b.clone(), b.clone(), a.clone().sub(w2), b.clone().addScaledVector(w2,.3)].forEach((q,i)=>{ pos.set([q.x,q.y,q.z], n*18+i*3); col.set([cc.r,cc.g,cc.b], n*18+i*3); }); n++; }
+              geo.setDrawRange(0, n*6); geo.attributes.position.needsUpdate = true; geo.attributes.color.needsUpdate = true; draw(); } };
+        },
         scatter(n, ids, opt){   // punti a caso sulla superficie esterna dei pezzi indicati (auto intera)
           const A = [], cum = []; let tot = 0; const va = V(), vb = V(), vc = V(), e1 = V(), e2 = V(), nn = V();
           ids.forEach(id=>{ const g0 = parts[id]; if(!g0) return; g0.children.forEach(m=>{ if(!m.isMesh) return; m.updateWorldMatrix(true,false); const g = m.geometry, pa = g.attributes.position, ix = g.index, cnt = ix ? ix.count/3 : pa.count/3;

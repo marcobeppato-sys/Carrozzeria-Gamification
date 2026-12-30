@@ -89,11 +89,17 @@
       const dist = (d,a,b)=>{ if(d.a2==null) return Math.hypot(a-d.a, b-d.b); const vx = d.a2-d.a, vy = d.b2-d.b, L2 = vx*vx+vy*vy||1, t = Math.max(0, Math.min(1, ((a-d.a)*vx+(b-d.b)*vy)/L2)); return Math.hypot(a-(d.a+t*vx), b-(d.b+t*vy)); };
       const sub = cand.filter(q=>zs.some(d=>dist(d,q.a,q.b)<d.rad)); if(sub.length>=12) keep = sub;
     }
-    keep.forEach(({sp})=>{ const j = layer.add(sp.point, sp.normal, rnd(.4,.65), col); if(j>=0) items.push({i:j, p:sp.point, left:1}); });
+    keep.forEach(({sp})=>{ const j = layer.add(sp.point, sp.normal, rnd(.4,.65), col); if(j>=0) items.push({i:j, p:sp.point, n:sp.normal, left:1, cut:false}); });
+    /* carteggiatura: sotto resta il metallo opaco e i graffi della carta */
+    const bare = o.scratch ? w.dots(items.length+1, '#b9c0c6', step*1.7) : null, marks = o.scratch && w.scratches ? w.scratches(Math.min(5000, items.length*4)) : null;
+    const rate = .45;
     const total = items.length||1; let cleared = 0; const R = o.radius||.05;
     return {
       total, progress:()=>cleared/total,
-      move(pt){ for(const g of items){ if(g.left>0 && g.p.distanceTo(pt)<R){ g.left -= .45; if(g.left<=0){ g.left = 0; layer.setAlpha(g.i, 0); cleared++; } else layer.setAlpha(g.i, .8*g.left); } } return cleared/total; },
+      move(pt){ for(const g of items){ const near = g.p.distanceTo(pt)<R, entra = near && !g.in; g.in = near; if(g.left>0 && near){
+          /* carteggiatura: conta soprattutto ogni passata (il dito esce e rientra), così serve insistere di più */
+          if(o.scratch){ if(!g.cut){ g.cut = true; bare.add(g.p, g.n, .45); } if(entra && marks) marks.add(g.p, g.n, 1); g.left -= entra ? .24 : .012; }
+          else g.left -= rate; if(g.left<=0){ g.left = 0; layer.setAlpha(g.i, 0); cleared++; } else layer.setAlpha(g.i, .8*g.left); } } return cleared/total; },
       remove(){ try{ layer.remove(); }catch(_){} }
     };
   };

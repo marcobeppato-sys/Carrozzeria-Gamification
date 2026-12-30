@@ -116,7 +116,7 @@
       S.html('<h3>Che carta usi?</h3><div class="det-tools">'+T.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">'+esc(o.note)+'</p><p class="gm-fb"></p>');
       let go = false;
       S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ if(go) return; const id = b.dataset.id, f = S.panel.querySelector('.gm-fb');
-        if(o.ok.includes(id)){ go = true; f.className = 'gm-fb ok'; f.textContent = 'Giusto.'; setTimeout(()=>S.wipe({title:o.title, hint:o.hint, color:o.color||'#a9aeb4', zone:curDents}, ()=>S.next()), 700); }
+        if(o.ok.includes(id)){ go = true; f.className = 'gm-fb ok'; f.textContent = 'Giusto.'; setTimeout(()=>S.wipe({title:o.title, hint:o.hint+' Fai più passate, anche incrociate.', color:o.color||'#a9aeb4', zone:curDents, scratch:true}, ()=>S.next()), 700); }
         else { S.mistake(why[id]); f.className = 'gm-fb bad'; f.textContent = why[id]; } }); }});
 
     const clean = {name:'Pulisci', tip:'Prima di lavorare il pezzo va <b>pulito</b>: si vede meglio il danno. Ci sono i <b>DPI</b>: guanti, occhiali e cuffie.', layout:'wide', enter(S){
