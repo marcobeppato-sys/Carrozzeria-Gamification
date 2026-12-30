@@ -102,5 +102,6 @@
 .hb-box .v3d,.hb-box .v3d-stage,.hb-box .v3d *{pointer-events:none!important}
 
 /* l'auto non copre mai il testo: sta nella metà destra della pagina */
-.it-car{left:22%!important; right:28%!important; top:6%!important; bottom:2%!important; z-index:12!important}
-.intro:has(.it-splash) .it-car{left:47%!important; right:3%!important}
+.it-car{left:50%!important; right:0!important; top:6%!important; bottom:2%!important; z-index:12!important}
+.intro:has(.it-splash) .it-car{left:50%!important; right:0!important}
+.it-splash .it-sub{max-width:none!important; white-space:nowrap; font-size:clamp(8px,2.55vh,15px)!important}
