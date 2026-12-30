@@ -618,7 +618,7 @@
 
     /* ---- modalità didattiche: ogni zona diventa un gruppo a sé (stesse geometrie, indici diversi) ---- */
     const DIR = {door:[-1,0,0], rdoor:[-1,0,0], handle:[-1.5,0,0], mirror:[-1.3,.3,0], trim:[-1.15,.45,0], glass:[-1,.8,0], hood:[0,.8,.3], roof:[0,.9,0],
-      windshield:[0,.75,.15], rearwindow:[0,.75,-.2], glass_front:[0,.62,1], glass_rear:[0,.62,-1], quarterglass:[-.7,.5,0], fender:[-.7,.1,.2], rear:[-.7,.1,-.2], wheel:[-.9,0,.15], rwheel:[-.9,0,-.15],
+      windshield:[0,.75,.15], rearwindow:[0,.75,-.2], glass_front:[0,.8,.82], glass_rear:[0,.8,-.82], quarterglass:[-.7,.5,0], fender:[-.7,.1,.2], rear:[-.7,.1,-.2], wheel:[-.9,0,.15], rwheel:[-.9,0,-.15],
       int_seats:[-.75,.8,.12], int_floor:[-.75,.8,.12], int_dash:[-.75,.8,.12], int_panels:[-.75,.8,.12], int_glass:[-.75,.8,.12], bumperF:[0,0,.8], bumperR:[0,0,-.8], tailgate:[0,.25,-1], headlight:[0,.3,1.1], taillight:[0,.3,-1.1], sill:[-.5,-.05,0], pillar:[-.4,.6,0]};
     const dirOf = id => { const left = id.endsWith('_l'), d = DIR[left ? id.slice(0,-2) : id]||[0,0,0]; return V(left ? -d[0] : d[0], d[1], d[2]); };
     let parts = null, partMeshes = null, marker = null, markerKey = '';
@@ -1115,6 +1115,65 @@
           const mv = new THREE.Vector3().setFromMatrixColumn(camera.matrix, 0).multiplyScalar(dx*k).add(new THREE.Vector3().setFromMatrixColumn(camera.matrix, 1).multiplyScalar(-dy*k));
           meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass' || m.parent!==parts[o.part]) return; if(!m.userData.m0){ m.userData.m0 = m.matrix.clone(); cleanups.push(()=>{ m.matrix.copy(m.userData.m0); m.matrixWorldNeedsUpdate = true; delete m.userData.m0; }); }
             m.matrix.copy(m.userData.m0).premultiply(new THREE.Matrix4().makeTranslation(mv.x, mv.y, mv.z)); m.matrixWorldNeedsUpdate = true; }); draw(); },
+        /* CRISTALLI: si vede solo la metà dell'auto che serve (davanti o dietro); carrozzeria trasparente con profili spessi, interni pieni e di colore diverso */
+        section(rear){
+          if(!renderer) return;
+          renderer.localClippingEnabled = true;
+          const zw = z => fromRef(0,0,z).z, cutZ = rear ? -.12 : -.42;
+          const sec = [rear ? new THREE.Plane(V(0,0,-1), zw(cutZ)) : new THREE.Plane(V(0,0,1), -zw(cutZ))];
+          const swap = [], hide = [], added = [], own2 = [];
+          const COL = {int_seats:0xc8874a, int_dash:0x4f7fb8, int_panels:0x8a909a, int_floor:0x343942};
+          for(const id in parts){ if(id===o.part || !parts[id].visible) continue;
+            parts[id].children.slice().forEach(m=>{ if(!m.isMesh) return;
+              if(id==='int_glass'){ if(m.visible){ m.visible = false; hide.push(m); } return; }
+              let mt;
+              if(COL[id]!=null) mt = new THREE.MeshStandardMaterial({color:COL[id], roughness:.8, metalness:0, emissive:new THREE.Color(COL[id]).multiplyScalar(.2), side:THREE.DoubleSide, clippingPlanes:sec, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4});
+              else { const k = m.userData && m.userData.kind; mt = new THREE.MeshBasicMaterial({color:k==='wheel' ? 0x222831 : 0x5f9fd6, transparent:true, opacity:k==='wheel' ? .3 : .05, depthWrite:false, side:THREE.FrontSide, clippingPlanes:sec}); }
+              swap.push([m, m.material]); own2.push(mt); m.material = mt; }); }
+          /* profili spessi: ogni spigolo della carrozzeria diventa un sottile tondino (le linee WebGL sono larghe solo 1 punto) */
+          const pos = [], R = .0045, a = V(), b = V(), d = V(), n1 = V(), n2 = V(), mid = V(); let count = 0;
+          meshes.forEach(mesh=>{ if(!mesh.userData || mesh.userData.kind!=='body' || count>=60000) return;
+            let eg; try{ eg = new THREE.EdgesGeometry(mesh.geometry, 38); }catch(_){ return; }
+            const P = eg.attributes.position;
+            for(let i=0;i+1<P.count && count<60000;i+=2){
+              a.fromBufferAttribute(P,i).applyMatrix4(mesh.matrixWorld); b.fromBufferAttribute(P,i+1).applyMatrix4(mesh.matrixWorld);
+              mid.addVectors(a,b).multiplyScalar(.5); if(sec[0].distanceToPoint(mid)<0) continue;
+              d.subVectors(b,a); if(d.length()<.007) continue; d.normalize();
+              n1.set(0,1,0); if(Math.abs(d.y)>.9) n1.set(1,0,0); n1.cross(d).normalize(); n2.crossVectors(d,n1);
+              const ring = [0,1,2].map(k=>{ const an = k*Math.PI*2/3; return n1.clone().multiplyScalar(Math.cos(an)*R).addScaledVector(n2, Math.sin(an)*R); });
+              for(let k=0;k<3;k++){ const p = ring[k], q = ring[(k+1)%3];
+                pos.push(a.x+p.x,a.y+p.y,a.z+p.z, b.x+p.x,b.y+p.y,b.z+p.z, b.x+q.x,b.y+q.y,b.z+q.z, a.x+p.x,a.y+p.y,a.z+p.z, b.x+q.x,b.y+q.y,b.z+q.z, a.x+q.x,a.y+q.y,a.z+q.z); }
+              count++; }
+            eg.dispose(); });
+          if(pos.length){ const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+            const mt = new THREE.MeshBasicMaterial({color:0x9fdcff, side:THREE.DoubleSide, clippingPlanes:sec, transparent:true, opacity:.8}); const lines = new THREE.Mesh(g, mt); lines.frustumCulled = false; scene.add(lines); added.push(lines); own2.push(mt, g); }
+          /* inquadratura sulla metà scelta: vetro e abitacolo davanti (o dietro) */
+          const frameHalf = ()=>{
+          const gb = new THREE.Box3(); parts[o.part].children.forEach(m=>{ if(m.isMesh) gb.union(bounds3(m)); });
+          if(!gb.isEmpty()){
+            const z0 = rear ? gb.min.z-.25 : zw(cutZ), z1 = rear ? zw(cutZ) : gb.max.z+.25;
+            const c = V((gb.min.x+gb.max.x)/2, gb.min.y-.12, (z0+z1)/2 + (rear ? -.3 : .3)), tn = Math.tan(camera.fov*Math.PI/360);
+            const dist = Math.max(.95/(tn*aspect), Math.max(.8, (z1-z0)*.5)/tn)*1.2;
+            const look = dir.clone().normalize();
+            controls.maxDistance = 16; controls.target.copy(c); camera.position.copy(c).addScaledVector(look, dist); controls.update(); }
+          draw(); };
+          frameHalf(); this.refit = frameHalf;   // il pannello che si apre richiama refit: deve tenere questa inquadratura
+          cleanups.push(()=>{ swap.forEach(([m,mt])=>{ m.material = mt; }); hide.forEach(m=>{ m.visible = true; }); added.forEach(l=>scene.remove(l)); own2.forEach(x=>x.dispose()); });
+          draw(); },
+        /* punti di sedili e cruscotto che si vedono davvero; mentre si stende il telo il dito li tocca attraverso il vetro */
+        interior(){
+          const list = []; ['int_dash','int_seats'].forEach(id=>{ if(parts[id]) parts[id].children.forEach(m=>{ if(m.isMesh) list.push(m); }); });
+          const rc = new THREE.Raycaster();
+          const cast = (x, y)=>{ const r = canvas.getBoundingClientRect(); rc.setFromCamera(new THREE.Vector2((x-r.left)/r.width*2-1, -((y-r.top)/r.height*2-1)), camera);
+            const h = rc.intersectObjects(list,false)[0]; if(!h) return null; const n = h.face.normal.clone().transformDirection(h.object.matrixWorld); if(n.dot(rc.ray.direction)>0) n.negate();
+            let pid = null; for(const id in parts) if(parts[id]===h.object.parent) pid = id; return {point:h.point.clone(), normal:n, part:pid}; };
+          camera.updateMatrixWorld();
+          return {cast, grid(poly){ const out = [], r = canvas.getBoundingClientRect(), xs = poly.map(p=>p[0]), ys = poly.map(p=>p[1]);
+            const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), st = Math.max(7, (x1-x0)/34);
+            for(let y=y0;y<=y1;y+=st) for(let x=x0;x<=x1;x+=st){ let inside = false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const a = poly[i], b = poly[j]; if((a[1]>y)!==(b[1]>y) && x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) inside = !inside; }
+              if(!inside) continue; const h = cast(x+r.left, y+r.top); if(h) out.push(h); }
+            return out; }};
+        },
         ghostNear(margin){   // trasparente solo la zona di carrozzeria intorno al pezzo: il resto dell'auto resta pieno
           const bb = new THREE.Box3(); meshesW.forEach(m=>{ if(m.parent!==parts[o.part]) return; const b = bounds3(m); bb.union(b); }); if(bb.isEmpty()) return; bb.expandByScalar(margin==null ? .16 : margin);
           const cut = (mt, inside)=>{ const c = mt.clone(), prev = mt.onBeforeCompile; c.onBeforeCompile = (sh, rd)=>{ if(prev) prev.call(c, sh, rd); sh.uniforms.uGLo = {value:bb.min}; sh.uniforms.uGHi = {value:bb.max};

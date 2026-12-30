@@ -281,19 +281,19 @@
         WHY = {nulla:'Senza protezioni schegge, filo e adesivo rovinano plancia e vernice.', giornale:'Il giornale si sposta e lascia inchiostro: serve un telo fissato.'};
       S.html('<h3>Cosa usi?</h3><div class="det-tools">'+TOOLS.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">Scegli la protezione.</p><p class="gm-count"></p><p class="gm-fb"></p>');
       const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb'), note = S.panel.querySelector('.gm-note');
-      const pts = []; ['int_dash','int_seats'].forEach(pid=>{ const ext = w.frame.ext; for(let i=0;i<=28;i++) for(let j=0;j<=20;j++){ const sp = w.surfaceOf && w.surfaceOf((-1.1+2.2*i/28)*ext.u, (-1.1+2.2*j/20)*ext.v, pid); if(sp) pts.push(sp); } });
-      for(let k=0; pts.length<80 && k<400; k++){ const sp = G2.glassPick(w, 'cover'); if(sp) pts.push(sp); }
-      /* solo i punti che si vedono davvero da questa vista (quelli coperti non si possono toccare col dito) */
-      { const poly = makeScene(S, rear).loop.map(p=>{ const q = w.project(p.point), r = w.canvas.getBoundingClientRect(); return [q.x-r.left, q.y-r.top]; });
-        const inGlass = (x,y)=>{ let c = false; for(let i=0,j=poly.length-1;i<poly.length;j=i++){ const a = poly[i], b = poly[j]; if((a[1]>y)!==(b[1]>y) && x<(b[0]-a[0])*(y-a[1])/(b[1]-a[1])+a[0]) c = !c; } return c; };
-        const seen = pts.filter(sp=>{ const q = w.project(sp.point), r = w.canvas.getBoundingClientRect(); if(q.x<r.left+24 || q.x>r.right-24 || q.y<r.top+56 || q.y>r.bottom-24) return false; const h = w.pick({clientX:q.x, clientY:q.y}); return h && h.point.distanceTo(sp.point)<.08 && inGlass(q.x-r.left, q.y-r.top); }); if(seen.length>=12){ pts.length = 0; seen.forEach(q=>pts.push(q)); } }
-      const sheet = w.dots(pts.length+20, '#e4f2ff', .15), items = pts.map(sp=>({sp, laid:false, i:sheet.add(sp.point, sp.normal, 0)})).filter(t=>t.i>=0);
+      /* il telo va SOLO su sedili e cruscotto: punti presi dall'abitacolo visto attraverso il vetro */
+      const IN = w.interior();
+      const poly = makeScene(S, rear).loop.map(p=>{ const q = w.project(p.point), r = w.canvas.getBoundingClientRect(); return [q.x-r.left, q.y-r.top]; });
+      const cx = poly.reduce((a,q)=>a+q[0],0)/poly.length, cy = poly.reduce((a,q)=>a+q[1],0)/poly.length;
+      const pts = IN.grid(poly.map(q=>[cx+(q[0]-cx)*1.1, cy+(q[1]-cy)*(q[1]>cy ? 1.5 : 1.1)]));   // un po' più in basso: tutta la plancia
+      w.extra = e=>phase>0 ? IN.cast(e.clientX, e.clientY) : null;
+      const sheet = w.dots(pts.length+20, '#ffffff', .13), items = pts.map(sp=>({sp, laid:false, i:sheet.add(sp.point, sp.normal, 0, null, .03)})).filter(t=>t.i>=0);
       const spread = (n, minD)=>{ const out = []; items.slice().sort(()=>Math.random()-.5).forEach(t=>{ if(out.length<n && out.every(o=>o.sp.point.distanceTo(t.sp.point)>minD)) out.push(t); }); return out; };
       const fixG = w.dots(60, '#ffd60a', .085), fixD = w.dots(60, '#34c759', .09), hold = w.dots(12, '#ff9500', .09);
       let FIX = [];
       const pickFix = ()=>{ const vis = items.filter(t=>t.seen); const sp2 = (n, minD)=>{ const out = []; vis.slice().sort(()=>Math.random()-.5).forEach(t=>{ if(out.length<n && out.every(o=>o.sp.point.distanceTo(t.sp.point)>minD)) out.push(t); }); return out; };
         FIX = sp2(6, .5); if(FIX.length<4) FIX = sp2(5, .3); if(FIX.length<3) FIX = sp2(4, .15); if(!FIX.length) FIX = vis.slice(0,3);
-        FIX.forEach(f=>{ f.g = fixG.add(f.sp.point, f.sp.normal, .95); f.d = fixD.add(f.sp.point, f.sp.normal, 0); f.fixed = false; }); if(window.__glS) window.__glS.FIX = FIX; };
+        FIX.forEach(f=>{ f.g = fixG.add(f.sp.point, f.sp.normal, .95, null, .07); f.d = fixD.add(f.sp.point, f.sp.normal, 0, null, .07); f.fixed = false; }); if(window.__glS) window.__glS.FIX = FIX; };
       let phase = 0, laid = 0, fixed = 0, fin = false, holding = null, hT = 0, hInt = 0, lastW = 0, hi = -1;
       const HOLD = easy() ? 300 : 1000, R = .2, needLay = Math.max(8, Math.floor(items.length*(easy() ? .3 : .5)));
       const upd = ()=>{ if(phase===1) countEl.textContent = 'Telo steso: '+Math.min(100, Math.round(laid/needLay*100))+'%'; else if(phase===2) countEl.textContent = 'Punti fissati: '+fixed+' / '+FIX.length; S.progress(phase<2 ? .5*Math.min(1, laid/needLay) : .5+.5*fixed/FIX.length); };
@@ -307,17 +307,17 @@
         if(fin) return; const now = performance.now(), dn = !e || e.type==='pointerdown';
         if(phase===0){ if(dn && now-lastW>1500){ lastW = now; LAB.errFlash('Scegli prima la protezione nel pannello (🧰 Pannello).'); } return; }
         if(phase===1){
-          let ch = false; items.forEach(t=>{ const d = t.sp.point.distanceTo(h.point); if(d < .07) t.seen = true; if(!t.laid && d < R){ t.laid = true; laid++; sheet.setAlpha(t.i, .2); ch = true; } });
-          if(ch){ upd(); if(laid>=needLay){ phase = 2; items.forEach(t=>{ if(!t.laid){ t.laid = true; sheet.setAlpha(t.i, .2); } }); pickFix(); note.innerHTML = '<b>2 · Fissa il telo:</b> <b>tieni premuto 1 secondo</b> su ogni punto giallo, senza muovere il dito.'; fb.className = 'gm-fb'; fb.textContent = ''; upd(); } }
+          let ch = false; items.forEach(t=>{ const d = t.sp.point.distanceTo(h.point); if(d < .07) t.seen = true; if(!t.laid && d < R){ t.laid = true; laid++; sheet.setAlpha(t.i, .5); ch = true; } });
+          if(ch){ upd(); if(laid>=needLay){ phase = 2; items.forEach(t=>{ if(!t.laid){ t.laid = true; sheet.setAlpha(t.i, .5); } }); pickFix(); note.innerHTML = '<b>2 · Fissa il telo:</b> <b>tieni premuto 1 secondo</b> su ogni punto giallo, senza muovere il dito.'; fb.className = 'gm-fb'; fb.textContent = ''; upd(); } }
           return; }
         /* fase 2: pressione prolungata */
         if(dn){ const f = FIX.filter(x=>!x.fixed).sort((p,q)=>p.sp.point.distanceTo(h.point)-q.sp.point.distanceTo(h.point))[0];
           if(!f || f.sp.point.distanceTo(h.point) > .14){ if(now-lastW>1500){ lastW = now; LAB.errFlash('Premi proprio su un punto giallo.'); } return; }
-          cancelHold(); holding = f; hT = now; hi = hold.add(f.sp.point, f.sp.normal, .3); countEl.textContent = 'Tieni premuto…';
+          cancelHold(); holding = f; hT = now; hi = hold.add(f.sp.point, f.sp.normal, .3, null, .08); countEl.textContent = 'Tieni premuto…';
           hInt = setInterval(()=>{ const p = Math.min(1, (performance.now()-hT)/HOLD); if(hi>=0) hold.setAlpha(hi, .3+.65*p); countEl.textContent = 'Tieni premuto… '+Math.round(p*100)+'%';
             if(p>=1){ const ff = holding; clearInterval(hInt); holding = null; hold.setAlpha(hi, 0); hi = -1; ff.fixed = true; fixed++; fixG.setAlpha(ff.g, 0); fixD.setAlpha(ff.d, .95);
-              items.forEach(t=>{ if(t.sp.point.distanceTo(ff.sp.point) < .3) sheet.setAlpha(t.i, .34); }); upd();
-              if(fixed>=FIX.length){ fin = true; S.setMove(null); S.progress(1); fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } } }, 60);
+              items.forEach(t=>{ if(t.sp.point.distanceTo(ff.sp.point) < .3) sheet.setAlpha(t.i, .75); }); upd();
+              if(fixed>=FIX.length){ fin = true; w.extra = null; S.setMove(null); S.progress(1); fb.className = 'gm-fb ok'; fb.textContent = 'Plancia e sedili protetti.'; setTimeout(()=>{ cleanup(); sheet.remove(); fixG.remove(); fixD.remove(); hold.remove(); S.next(); }, 1100); } } }, 60);
           return; }
         if(holding && holding.sp.point.distanceTo(h.point) > .16) cancelHold();
       });
@@ -362,7 +362,7 @@
     if(!rear) steps.push(ADAS);
     steps.push(DRY, WATER, adviceStep());
     /* all'inizio di ogni passo: vetro azzurro ben visibile e accessori già disegnati */
-    steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ if(S.w){ S.w.__part = part; if(!S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .42); S.w.ghostNear(.14); } addCrack(makeScene(S, rear)); } return e0.apply(this, arguments); }; });
+    steps.forEach(st=>{ const e0 = st.enter; st.enter = function(S){ if(S.w){ S.w.__part = part; if(!S.w.__t){ S.w.__t = 1; S.w.tint(0x7fd0ff, .42); S.w.section(rear); } addCrack(makeScene(S, rear)); } return e0.apply(this, arguments); }; });
     return G2.shell(cx, {pool:'cristalli', nq:6, title:LAB.viewer3d.heroName(part), sub:'Cambio cristalli · '+(rear ? 'Lunotto' : lvInfo.n), workLabel:'🪟 Lavora', part, context:true, view:rear ? 'glass_rear' : 'glass_front', zoom:.84, clip:CLIP[part0]||null, also:['int_dash','int_seats'], steps, paint:{...cx.paint},
       onFinish:(stars)=>{ document.querySelectorAll('svg.gm-glass').forEach(x=>x.remove()); hooks && hooks.save && hooks.save(stars); }, again:()=>hooks && hooks.again && hooks.again()});
   };
