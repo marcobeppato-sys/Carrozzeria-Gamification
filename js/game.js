@@ -75,6 +75,7 @@
     if(LAB.viewer3d && LAB.viewer3d.disposeAll) LAB.viewer3d.disposeAll();
     const view = LAB.$('#view'); view.innerHTML = '';
     document.body.classList.add('gamemode');
+    if(!window.__noZoom){ window.__noZoom = 1; document.addEventListener('gesturestart', e=>{ if(document.body.classList.contains('gamemode')) e.preventDefault(); }, {passive:false}); }
     const root = LAB.el('section','gm'); root.id = 'pathbox';
     root.innerHTML =
       '<div class="gm-rotate"><div><span>📱↻</span><b>Ruota il dispositivo in orizzontale</b><small>Il laboratorio si gioca in orizzontale.</small></div></div>'+
