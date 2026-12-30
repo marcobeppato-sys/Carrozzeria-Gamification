@@ -1067,6 +1067,14 @@
         else if(kind==='jet'){ add(new THREE.CylinderGeometry(.9*s,1.1*s,.7*s,16), blk, 0,.35*s,0); add(new THREE.SphereGeometry(.55*s,12,8), M(0x9aa3ad,.6,.3), 0,.75*s,0); }
         else if(kind==='lamp'){ add(new THREE.CylinderGeometry(1.7*s,1.7*s,.45*s,24), own(new THREE.MeshStandardMaterial({color:0xff9a1a, emissive:0x6a3300, roughness:.3})), 0,.22*s,0); add(new THREE.TorusGeometry(1.7*s,.15*s,8,24), zinc, 0,.45*s,0).rotation.x = Math.PI/2; }
         else if(kind==='clip'){ add(new THREE.CylinderGeometry(1.25*s,1.25*s,.28*s,24), pla, 0,.14*s,0); add(new THREE.CylinderGeometry(.5*s,.5*s,.45*s,14), M(0xbdb7a4,0,.8), 0,.45*s,0); add(new THREE.CylinderGeometry(.35*s,.55*s,2.4*s,10), pla, 0,-1.2*s,0); }
+        else if(kind==='doorhandle'){   // maniglia vera: incavo scuro, impugnatura verniciata ad arco con filetto cromato; size = lunghezza in metri, color = colore dell'auto
+          const Lh = s, paint = own(new THREE.MeshStandardMaterial({color:new THREE.Color(sp.color||'#8a9099'), metalness:.45, roughness:.22})), chrome = own(new THREE.MeshStandardMaterial({color:0xdfe4ea, metalness:.9, roughness:.18, emissive:0x333333}));
+          add(new THREE.CylinderGeometry(1,1,.003,48), M(0x2a2e34,.3,.55), 0,.004,0).scale.set(Lh*.52, 1, Lh*.17);
+          const arc = y=>new THREE.CatmullRomCurve3([V(-Lh/2,.006+y*.3,0), V(-Lh*.34,.02+y,0), V(0,.024+y,0), V(Lh*.34,.02+y,0), V(Lh/2,.006+y*.3,0)]);
+          add(new THREE.TubeGeometry(arc(0),40,Lh*.062,14,false), paint).scale.z = 1.3;
+          [-1,1].forEach(k=>add(new THREE.SphereGeometry(Lh*.075,18,12), paint, k*Lh/2,.007,0).scale.set(1.2,.7,1.25));
+          add(new THREE.TubeGeometry(arc(Lh*.058),40,Lh*.014,8,false), chrome); }
+        else if(kind==='lock'){ add(new THREE.CylinderGeometry(s,s*1.1,s*.35,28), M(0xcfd4da,.9,.2), 0,s*.18,0); add(new THREE.CylinderGeometry(s*.62,s*.62,s*.08,24), M(0x50555c,.7,.35), 0,s*.38,0); add(new THREE.BoxGeometry(s*.16,s*.08,s*.8), M(0x08090a,0,.8), 0,.43*s,0); }
         else { add(new THREE.BoxGeometry(2.6*s,1.3*s,1.7*s), blk, 0,.65*s,0); add(new THREE.BoxGeometry(1.3*s,.45*s,.9*s), M(0xff8a1a,0,.6), 0,1.5*s,0); add(new THREE.CylinderGeometry(.28*s,.28*s,3*s,8), blk, 0,.7*s,2.3*s).rotation.x = Math.PI/2; }
         let ring = null;
         if(sp.ring!==false){ ring = new THREE.Mesh(own(new THREE.TorusGeometry(1.9*s,.14*s,8,36)), own(new THREE.MeshBasicMaterial({color:sp.color||0xffd60a, transparent:true, opacity:.95, depthTest:false}))); ring.rotation.x = Math.PI/2; ring.position.y = .4*s; ring.renderOrder = 20; outer.add(ring); }

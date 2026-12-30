@@ -70,11 +70,11 @@
           const bd = w.bounds(), xo = Math.abs(bd.min[0])>Math.abs(bd.max[0]) ? bd.min[0] : bd.max[0], yh = bd.min[1]+(bd.max[1]-bd.min[1])*.74, zh = bd.min[2]+(bd.max[2]-bd.min[2])*.2;
           hb = {min:[xo-.01, yh-.02, zh-.08], max:[xo+.01, yh+.02, zh+.08]}; }
         if(hb){ let am = 1e9, aM = -1e9, bm = 1e9, bM = -1e9; for(const x of [hb.min[0],hb.max[0]]) for(const y of [hb.min[1],hb.max[1]]) for(const z of [hb.min[2],hb.max[2]]){ const [aa,bb] = ab({x,y,z}); am = Math.min(am,aa); aM = Math.max(aM,aa); bm = Math.min(bm,bb); bM = Math.max(bM,bb); }
-          const ha = (aM-am)/2+.03, hbb = Math.min((bM-bm)/2+.03, .07), ca = Math.min(a1-ha-.02, Math.max(a0+ha+.02, (am+aM)/2)), cb = Math.min(b1-hbb-.02, Math.max(b0+hbb+.02, (bm+bM)/2));
-          polys.push({abLoop:loop(ca, cb, ha, hbb), name:'Maniglia', ca, cb}); const hs = surfAt(ca, cb); if(hs) extra.push(w.bolt({kind:'badge', point:[hs.point.x+hs.normal.x*.014, hs.point.y+hs.normal.y*.014, hs.point.z+hs.normal.z*.014], axis:[hs.normal.x, hs.normal.y, hs.normal.z], along:[0,0,1], size:.04, ring:false})); }
+          const ha = .12, hbb = .05, ca = Math.min(a1-ha-.02, Math.max(a0+ha+.02, (am+aM)/2)), cb = Math.min(b1-(b1-b0)*.24, Math.max(b0+(b1-b0)*.3, (bm+bM)/2));
+          polys.push({abLoop:loop(ca, cb, ha, hbb), name:'Maniglia', ca, cb}); const hs = surfAt(ca, cb); if(hs) if(!w.__handle) w.__handle = w.bolt({kind:'doorhandle', point:[hs.point.x+hs.normal.x*.004, hs.point.y+hs.normal.y*.004, hs.point.z+hs.normal.z*.004], axis:[hs.normal.x, hs.normal.y, hs.normal.z], along:[0,0,1], size:.17, color:cx.paint.color, ring:false}); }
         list.forEach(e=>{ if((e.n==='Serratura') && !hb) return; const a = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').ca + .0) : NA(e.t), b = e.n==='Serratura' && hb ? (polys.find(p=>p.name==='Maniglia').cb - .13) : NB(e.s);
           const sp = surfAt(a, b); if(!sp) return; const q = ab(sp.point);
-          extra.push(w.bolt({kind:e.k, point:[sp.point.x+sp.normal.x*.012, sp.point.y+sp.normal.y*.012, sp.point.z+sp.normal.z*.012], axis:[sp.normal.x, sp.normal.y, sp.normal.z], size:e.r*(e.k==='badge'?.75:1.15), ring:false}));
+          extra.push(w.bolt({kind:e.n==='Serratura' ? 'lock' : e.k, point:[sp.point.x+sp.normal.x*.012, sp.point.y+sp.normal.y*.012, sp.point.z+sp.normal.z*.012], axis:[sp.normal.x, sp.normal.y, sp.normal.z], size:e.r*(e.k==='badge'?.75:1.15), ring:false}));
           polys.push({abLoop:loop(q[0], q[1], e.r+.03, e.r+.03), name:e.n, ca:q[0], cb:q[1], p:sp.point}); });
       }
       /* campioni del percorso */
@@ -140,7 +140,7 @@
     }});
 
     /* ---------- si toglie il nastro: da un'estremità, piano; se strappi si rompe e riprendi da lì ---------- */
-    const removeStep = {name:'Stacca il nastro', tip:'Dopo la verniciatura, a vernice <b>semiasciutta</b>, si toglie il nastro: <b>piano</b>, con un angolo basso, partendo da un\'estremità.', layout:'full', enter(S){
+    const removeStep = {name:'Stacca il nastro', tip:'Dopo la verniciatura, a vernice <b>semiasciutta</b>, si toglie il nastro: <b>piano</b>, tirando indietro a circa <b>45°</b>, partendo da un\'estremità.', layout:'full', enter(S){
       S.html('<h3>Vernice semiasciutta: togli il nastro</h3><p class="gm-note">Tieni premuto su un\'<b>estremità del nastro</b> (punto verde) e passa il dito lungo il nastro per staccarlo, <b>piano</b>. Se vai troppo veloce il nastro si strappa: riprendi da dove si è rotto.</p><p class="gm-fb"></p>');
       const w = S.w, list = strips.filter(s=>s.items.length>1), total = list.reduce((a,s)=>a+s.items.length,0) || 1; let gone = 0, fin = false, act = null, last = null, fast = 0, lastW = 0, torn = 0;
       list.forEach(s=>{ s.lo = 0; s.hi = s.items.length-1; });
@@ -172,8 +172,33 @@
       this.leave = ()=>{ try{ mk.remove(); warn.remove(); }catch(_){} };
     }};
 
-    const clean = {name:'Pulisci', tip:'Prima del nastro il pezzo va <b>pulito e sgrassato</b>: il nastro non tiene sullo sporco. Ci sono i <b>DPI</b>: guanti e occhiali.', layout:'wide', enter(S){
+    const clean = {name:'Pulisci', tip:'Prima del nastro il pezzo va <b>lavato, asciugato e sgrassato</b>: il nastro non tiene sullo sporco. Ci sono i <b>DPI</b>: guanti e occhiali.', layout:'wide', enter(S){
       S.wipe({title:'Sgrassa il pezzo', hint:'Tieni premuto e passa il panno con lo sgrassante su tutto il pezzo.', color:'#9a8d6c'}, ()=>S.next()); }};
+
+    /* carta e film sulle zone vicine: un riquadro per zona, attorno al pezzo, senza sovrapporre nulla */
+    const coverStep = lv=>({name:'Copri le zone vicine', tip:'Finiti i bordi, si coprono le <b>grandi superfici</b> vicine con <b>carta o film da mascheratura</b>, fissati sul nastro già messo, senza lasciare angoli scoperti.', layout:'full', enter(S){
+      const w = S.w; let tool = null, done = 0, alive = true, fin = false;
+      const Z = [['top','Vetri'],['left','Pannello a sinistra'],['right','Pannello a destra']].concat(lv>=2 ? [['bottom','Cerchi e gomme']] : []);
+      const TL = [['carta','📰','Carta o film da mascheratura','Fissati con il nastro'],['giornale','🗞️','Giornale','Inchiostro e polvere'],['straccio','🧻','Stracci appoggiati','Lasciano pelucchi']];
+      S.html('<h3>Con cosa copri?</h3><div class="det-tools">'+TL.map(([id,em,nm,ds])=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+em+'</b><span>'+esc(nm)+'<small>'+esc(ds)+'</small></span></button>').join('')+'</div><p class="gm-note">Scegli il materiale, poi <b>tocca ogni riquadro tratteggiato</b> per coprirlo.</p><p class="gm-fb"></p>');
+      const say = (t, cls)=>{ const f = S.panel.querySelector('.gm-fb'); if(f){ f.className = 'gm-fb '+(cls||''); f.textContent = t; } };
+      S.panel.querySelectorAll('.det-tools button').forEach(b=>b.onclick = ()=>{ tool = b.dataset.id; S.panel.querySelectorAll('.det-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b)));
+        if(tool==='carta'){ say('Giusto. Ora tocca i riquadri.', 'ok'); setTimeout(()=>S.closePanel && S.closePanel(), 500); } else { const m = tool==='giornale' ? 'Il giornale lascia inchiostro e lascia passare la vernice.' : 'Gli stracci si muovono e lasciano pelucchi sulla vernice fresca.'; S.mistake(m); say(m, 'bad'); } });
+      const stage = w.canvas.closest('.gm-stage')||document.body, ui = document.createElement('div'); ui.className = 'sm-ui'; stage.appendChild(ui);
+      const boxes = Z.map(([side,nm])=>{ const d = document.createElement('button'); d.type = 'button'; d.className = 'mk-cover'; d.dataset.side = side; d.innerHTML = '<b>'+esc(nm)+'</b>'; ui.appendChild(d);
+        d.onclick = ()=>{ if(fin || d.classList.contains('on')) return; if(tool!=='carta'){ S.mistake('Scegli prima carta o film da mascheratura nel pannello.'); S.panelOpen && S.panelOpen(); return; }
+          d.classList.add('on'); done++; S.progress(done/boxes.length); if(done>=boxes.length){ fin = true; say('Zone vicine coperte.', 'ok'); setTimeout(()=>S.next(), 900); } }; return d; });
+      const ext = w.frame.ext, pts = []; for(let a=-ext.u; a<=ext.u; a+=ext.u/12) for(let b=-ext.v; b<=ext.v; b+=ext.v/10){ const sp = w.surface(a,b); if(sp) pts.push(sp.point); }
+      const place = ()=>{ if(!alive) return; const R = ui.getBoundingClientRect(); let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; pts.forEach(P=>{ const q = w.project([P.x,P.y,P.z]); x0 = Math.min(x0,q.x-R.left); x1 = Math.max(x1,q.x-R.left); y0 = Math.min(y0,q.y-R.top); y1 = Math.max(y1,q.y-R.top); });
+        const g = 6, sw = Math.max(70, Math.min(150, Math.min(x0, R.width-x1)-g-8)), sh = lim=>Math.max(44, Math.min(90, lim));
+        boxes.forEach(d=>{ const k = d.dataset.side; let l, t, wd, h;
+          if(k==='left'){ l = x0-g-sw; t = y0; wd = sw; h = y1-y0; } else if(k==='right'){ l = x1+g; t = y0; wd = sw; h = y1-y0; }
+          else { wd = x1-x0; l = x0; h = sh(k==='top' ? y0-g-58 : R.height-y1-g-8); t = k==='top' ? y0-g-h : y1+g; }
+          Object.assign(d.style, {left:Math.max(2,l)+'px', top:Math.max(2,t)+'px', width:wd+'px', height:h+'px'}); });
+        setTimeout(place, 150); };
+      place();
+      this.leave = ()=>{ alive = false; ui.remove(); };
+    }});
 
     const kit = ()=>G2.stepKit || {};
     const check = ()=>kit().pickStep({name:'Controllo finale', tip:'Prima di verniciare si <b>controlla tutto il lavoro</b>: un varco costa un\'intera ripassata.', q:'Prima di entrare in cabina, come controlli la mascheratura?', opts:[
@@ -181,35 +206,19 @@
       ['Guardo solo da lontano: se sembra a posto, entro in cabina', 0, 'No: i varchi piccoli si vedono solo da vicino e dopo la verniciatura è tardi.'],
       ['Aggiungo altra carta sopra, anche dove non serve, per sicurezza', 0, 'No: troppa carta fa pieghe e peso; si controlla, non si copre a caso.'],
       ['Soffio con la pistola ad aria sui bordi per farli aderire', 0, 'No: l\'aria solleva il nastro e porta polvere sul pezzo.']]});
-    const steps = [clean,
-      maskStep('Bordi e guarnizioni', 'Sui bordi dritti serve il <b>nastro di carta da 19-25 mm</b>: lo fai scorrere piano lungo la linea e copre bene la guarnizione.', PATH.edges, ['nastro'], 'i bordi', {tools:['fine','nastro','largo','imballo'], why:{
-        fine:'Il fine-line (3-6 mm) è per linee nitide e curve: su un bordo lungo e dritto non copre abbastanza.',
-        largo:'Troppo largo: sul bordo non segue la linea e copre anche la zona da verniciare.',
-        imballo:'Il nastro da imballo lascia colla e si stacca male dalla vernice.'}}),
-      maskStep('Angoli e curve', 'Sugli angoli e sulle curve serve il <b>nastro fine-line 3-6 mm</b>: si piega senza fare pieghe e dà una linea netta. Piano, altrimenti si strappa.', PATH.curves, ['fine'], 'gli angoli', {tools:['fine','nastro','largo'], why:{
-        nastro:'Il nastro da 19-25 mm sulle curve fa pieghe e lascia varchi: sugli angoli serve il fine-line.',
-        largo:'Troppo largo: sulle curve si arriccia e non segue la forma.'}}),
-      maskStep('Fessure e battute', 'Nelle fessure e nelle battute si usa il <b>nastro in gommapiuma</b>: sigilla e ammorbidisce la riga di vernice.', PATH.gaps, ['foam'], 'le fessure', {tools:['foam','nastro','imballo'], why:{
-        nastro:'Il nastro piatto nelle fessure lascia una riga dura di vernice: serve la gommapiuma, che ammorbidisce il bordo.',
-        imballo:'Il nastro da imballo lascia colla e non sigilla la fessura.'}})];
-    steps.push(maskStep('Elementi da bordare', 'Maniglia, serratura, sensori, ugelli e loghi si mascherano con il <b>nastro fine-line 3-6 mm</b>, <b>bordando</b> tutto il contorno: lasciarli scoperti li sporca di vernice. Cerca i nomi sul pezzo.', null, ['fine'], 'gli elementi', {elems:true, tools:['fine','nastro','largo','imballo'], why:{
+    const steps = [clean];
+    if((ELEMS[part0]||[]).length) steps.push(maskStep('Elementi da bordare', 'Maniglia, serratura, sensori, ugelli e loghi si mascherano con il <b>nastro fine-line 3-6 mm</b>, <b>bordando</b> tutto il contorno: lasciarli scoperti li sporca di vernice. Cerca i nomi sul pezzo.', null, ['fine'], 'gli elementi', {elems:true, tools:['fine','nastro','largo','imballo'], why:{
       nastro:'Il nastro da 19-25 mm sul contorno di un dettaglio piccolo fa pieghe e lascia varchi.',
       largo:'Troppo largo: copre anche la zona da verniciare attorno all\'elemento.',
       imballo:'Il nastro da imballo lascia colla sull\'elemento e sulla vernice.'}}));
-    steps.push(maskStep('Carta di protezione', 'Dopo i bordi si stende la <b>carta da mascheratura</b>: copre la fascia vicina al pezzo, così la nebbia di vernice non la sporca.', PATH.paper, ['carta'], 'la fascia vicina', {tools:['carta','giornale','imballo','nastro'], why:{
-      giornale:'Il giornale lascia inchiostro e lascia passare la vernice: serve carta da mascheratura.',
-      imballo:'Il nastro da imballo non è carta e lascia colla sulla vernice.',
-      nastro:'Il nastro da solo non basta per le superfici: serve la carta, fissata con il nastro.'}}));
-    steps.push(maskStep('Fissa la carta', 'La carta si <b>fissa con nastro 19-25 mm</b> lungo il bordo, senza lasciare varchi: se si alza, la vernice ci passa sotto.', PATH.fix, ['nastro'], 'la carta', {tools:['nastro','fine','largo','imballo'], why:{
-      fine:'Il fine-line è troppo stretto per tenere ferma la carta.',
-      largo:'Il nastro largo copre troppo e ostacola la linea di verniciatura.',
-      imballo:'Il nastro da imballo lascia colla e si stacca male.'}}));
-    if(lvl>=1) steps.push(maskStep(lvl===1 ? 'Pannelli vicini' : 'Vetri', lvl===1 ? 'Copri la fascia vicina con <b>carta fissata con nastro largo 36-48 mm</b>: la vernice nebulizzata non deve sporcarla.' : 'Copri i <b>vetri</b> con carta fissata con nastro largo.', PATH.near, ['carta','largo'], lvl===1 ? 'il pannello vicino' : 'i vetri', {tools:['carta','largo','fine','giornale'], why:{
-      fine:'Il fine-line è troppo stretto: per le grandi superfici servono carta e nastro largo.',
-      giornale:'Il giornale lascia inchiostro e lascia passare la vernice.'}}));
-    if(lvl>=2) steps.push(maskStep('Soglia, cerchi e gomme', 'Proteggi la parte bassa: <b>soglia, cerchi e gomme</b>, con carta e nastro largo.', PATH.low, ['carta','largo'], 'la parte bassa', {tools:['carta','largo','fine','giornale'], why:{
-      fine:'Il fine-line è troppo stretto per proteggere cerchi e gomme.',
-      giornale:'Il giornale lascia inchiostro e lascia passare la vernice.'}}));
+    steps.push(maskStep('Fessure e battute', 'Nelle fessure e nelle battute si usa il <b>nastro in gommapiuma</b>: sigilla e ammorbidisce la riga di vernice.', PATH.gaps, ['foam'], 'le fessure', {tools:['foam','nastro','imballo'], why:{
+        nastro:'Il nastro piatto nelle fessure lascia una riga dura di vernice: serve la gommapiuma, che ammorbidisce il bordo.',
+        imballo:'Il nastro da imballo lascia colla e non sigilla la fessura.'}}));
+    steps.push(maskStep('Bordi e guarnizioni', 'Sui bordi dritti serve il <b>nastro di carta da 19-25 mm</b>: lo fai scorrere piano lungo la linea e copre bene la guarnizione.', PATH.edges, ['nastro'], 'i bordi', {tools:['fine','nastro','largo','imballo'], why:{
+        fine:'Il fine-line (3-6 mm) è per linee nitide e curve: su un bordo lungo e dritto non copre abbastanza.',
+        largo:'Troppo largo: sul bordo non segue la linea e copre anche la zona da verniciare.',
+        imballo:'Il nastro da imballo lascia colla e si stacca male dalla vernice.'}}));
+    if(lvl>=1) steps.push(coverStep(lvl));
     steps.push(check());
     steps.push(removeStep);
 
