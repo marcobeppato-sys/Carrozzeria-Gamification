@@ -93,10 +93,10 @@
       : kind==='nut' ? '<path d="M16 5l9 5v12l-9 5-9-5V10z" fill="#222" stroke="#8a929c" stroke-width="1.5"/><circle cx="16" cy="16" r="4" fill="#666"/>'
       : kind==='clip' ? '<circle cx="16" cy="16" r="10" fill="#e8e2cf" stroke="#9a9279" stroke-width="1.5"/><circle cx="16" cy="16" r="4" fill="#bdb7a4"/>'
       : '<path d="M16 5l8 4.6v9.2l-8 4.6-8-4.6V9.6z" fill="#cfd5dd" stroke="#7d8793" stroke-width="1.5"/><circle cx="16" cy="14.2" r="3.4" fill="#8f98a3"/>';
-    return '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">'+body+'</svg>';
+    return '<svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><circle cx="16" cy="16" r="14.5" fill="'+c+'33" stroke="'+c+'" stroke-width="2.4"/>'+body+'</svg>';
   }
   function bagSvg(color){
-    return '<svg viewBox="0 0 60 70" width="56" height="64" aria-hidden="true"><path d="M8 12h44l4 50a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="#cfe6ff22" stroke="'+color+'" stroke-width="2.4"/><path d="M8 20h44" stroke="'+color+'" stroke-width="2.4" stroke-dasharray="3 3"/><rect x="8" y="6" width="44" height="6" rx="2" fill="'+color+'" opacity=".85"/></svg>';
+    return '<svg viewBox="0 0 60 70" width="56" height="64" aria-hidden="true"><path d="M8 12h44l4 50a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z" fill="'+color+'55" stroke="'+color+'" stroke-width="2.4"/><path d="M8 20h44" stroke="'+color+'" stroke-width="2.4" stroke-dasharray="3 3"/><rect x="8" y="6" width="44" height="6" rx="2" fill="'+color+'" opacity=".85"/></svg>';
   }
 
   G2.playDisassembly = function(cx, part, lvInfo, hooks){
@@ -215,8 +215,8 @@
       W.ghost(true);
       const pos = resolve(W, gp), ctr = ctrOf(pos), cf = camFor(V.norm(pos.reduce((a,p)=>V.add(a,p.axis),[0,0,0])), ctr, spreadOf(pos, ctr));
       setTimeout(()=>{ if(alive) W.view(cf.dir, cf.dir ? cf.dist : 1.2, cf.tgt, 600); }, 230);
-      const passive = []; ALL.forEach(g2=>{ if(g2===gp) return; try{ resolve(W, g2).forEach(p2=>passive.push(W.bolt({point:p2.point, axis:p2.axis, kind:g2.kind, size:SZ*.85, ring:false}))); }catch(_){} });   // anche le altre viti e parti da togliere restano in vista
-      pos.forEach(p=>{ const F = W.bolt({point:p.point, axis:p.axis, kind:gp.kind, size:SZ, ring:!VER}); items.push({F, p, acc:0, last:null, t:0, done:false, bagged:gp.kind==='conn', chip:null}); });
+      const passive = []; ALL.forEach(g2=>{ if(g2===gp) return; try{ resolve(W, g2).forEach(p2=>passive.push(W.bolt({point:p2.point, axis:p2.axis, kind:g2.kind, size:SZ*.85, ring:false, color:g2.color||null}))); }catch(_){} });   // anche le altre viti e parti da togliere restano in vista
+      pos.forEach(p=>{ const F = W.bolt({point:p.point, axis:p.axis, kind:gp.kind, size:SZ, ring:!VER, color:gp.color||null}); items.push({F, p, acc:0, last:null, t:0, done:false, bagged:gp.kind==='conn', chip:null}); });
       const verb = gp.kind==='conn' ? 'Tocca ogni connettore per scollegarlo' : gp.kind==='clip' ? 'Tocca ogni clip per sganciarla, poi <b>trascinala nel sacchetto</b> con il suo nome' : 'Gira il dito in senso antiorario ↺ sulla vite, poi <b>trascina la vite nel sacchetto</b> con il suo nome';
       S.html('<h3>Cosa usi?</h3><div class="det-tools">'+tools.ids.map(id=>'<button type="button" data-id="'+id+'" aria-pressed="false"><b>'+TL[id][0]+'</b><span>'+esc(TL[id][1])+'<small>'+esc(TL[id][2])+'</small></span></button>').join('')+'</div><p class="gm-note">'+verb+'. Se non vedi i punti, gira l\'auto con il dito fuori dal pezzo.</p><p class="gm-count"></p><p class="gm-fb"></p>');
       const countEl = S.panel.querySelector('.gm-count'), fb = S.panel.querySelector('.gm-fb');
@@ -232,7 +232,7 @@
       if(gp.kind!=='conn'){
         bagRow = el('div','sm-bags'); U.ui.appendChild(bagRow);
         const bagEls = {};
-        Object.values(bagState).forEach(b=>{ const d = el('div','sm-bag', bagSvg(b.color)+'<b>'+esc(b.name)+'</b><i></i>'); d.dataset.b = b.id; bagRow.appendChild(d); bagEls[b.id] = d; });
+        Object.values(bagState).forEach(b=>{ const d = el('div','sm-bag', bagSvg(b.color)+'<b>'+esc(b.name)+'</b><i></i>'); d.dataset.b = b.id; if(b.color) d.style.borderColor = b.color; bagRow.appendChild(d); bagEls[b.id] = d; });
         const upd = id=>{ const b = bagState[id], d = bagEls[id]; d.querySelector('i').textContent = b.got+'/'+b.tot; d.classList.toggle('full', b.got>=b.tot); };
         Object.keys(bagState).forEach(upd);
         items.bagEls = bagEls; items.upd = upd;
@@ -245,7 +245,7 @@
       /* viti sciolte: si trascinano nel sacchetto */
       const chipFor = it=>{
         const stg = U.stage.getBoundingClientRect(), q = W.project(it.p.point);
-        const c = el('div','sm-chip', icon(gp.kind, gp.color)+'<small>'+esc(bagState[gp.id].name)+'</small>'); c.dataset.g = gp.id; U.ui.appendChild(c);
+        const c = el('div','sm-chip', icon(gp.kind, gp.color)+'<small>'+esc(bagState[gp.id].name)+'</small>'); c.dataset.g = gp.id; if(gp.color){ c.style.borderColor = gp.color; c.querySelector('small').style.color = gp.color; } U.ui.appendChild(c);
         const x0 = q.x-stg.left, y0 = q.y-stg.top; c.style.left = x0+'px'; c.style.top = y0+'px'; it.chip = c;
         let drag = null;
         c.addEventListener('pointerdown', e=>{ e.preventDefault(); e.stopPropagation(); drag = {dx:e.clientX-(parseFloat(c.style.left)+stg.left), dy:e.clientY-(parseFloat(c.style.top)+stg.top)}; c.classList.add('drag'); try{ c.setPointerCapture(e.pointerId); }catch(_){} });

@@ -11,16 +11,16 @@
 .sm-bag svg{display:block; margin:0 auto; height:46px; width:auto}
 .sm-bag b{display:block; font-size:9.5px; line-height:1.1; font-weight:800; color:#e8edf7; letter-spacing:.02em; min-height:21px; padding:0 2px}
 .sm-bag i{position:absolute; right:4px; top:3px; font-style:normal; font-size:10px; font-weight:900; background:#1b2338; border:1px solid #4a5a82; border-radius:999px; padding:0 5px; color:#cfe0ff}
-.sm-bag.full{border-color:#34c759}
+.sm-bag.full{border-color:#34c759!important}
 .sm-bag.full i{background:#1d4a2b; border-color:#34c759; color:#c8ffd9}
-.sm-bag.pulse{transform:scale(1.12); border-color:#34c759}
+.sm-bag.pulse{transform:scale(1.12); border-color:#34c759!important}
 /* viti sciolte */
 .sm-chip{position:absolute; width:56px; margin:-26px 0 0 -28px; padding:3px 2px 2px; border-radius:12px; background:#1b2338f2; border:2px solid #ffd60a; text-align:center; touch-action:none; cursor:grab; box-shadow:0 3px 10px #0008; transition:left .35s, top .35s, transform .3s, opacity .35s; animation:smpop .35s ease-out}
 .sm-chip svg{display:block; margin:0 auto}
 .sm-chip small{display:block; font-size:8.5px; line-height:1.05; font-weight:800; color:#ffe9a8}
 .sm-chip.drag{transition:none; transform:scale(1.15); z-index:9; cursor:grabbing}
 .sm-chip.in{transform:scale(.2); opacity:0}
-.sm-chip.back{border-color:#ff453a}
+.sm-chip.back{border-color:#ff453a!important}
 @keyframes smpop{0%{transform:translateY(-14px) scale(.6); opacity:0}100%{transform:none; opacity:1}}
 /* pulsante a pressione prolungata */
 .sm-hold{position:absolute; left:50%; bottom:14px; transform:translateX(-50%); min-width:240px; height:48px; border-radius:14px; border:2px solid #ff7a1a; background:#2a1a0e; color:#fff; font:inherit; font-weight:900; font-size:15px; letter-spacing:.03em; overflow:hidden; touch-action:none}
