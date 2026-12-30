@@ -616,7 +616,7 @@
 
     /* ---- modalità didattiche: ogni zona diventa un gruppo a sé (stesse geometrie, indici diversi) ---- */
     const DIR = {door:[-1,0,0], rdoor:[-1,0,0], handle:[-1.5,0,0], mirror:[-1.3,.3,0], trim:[-1.15,.45,0], glass:[-1,.8,0], hood:[0,.8,.3], roof:[0,.9,0],
-      windshield:[0,.75,.15], rearwindow:[0,.75,-.2], quarterglass:[-.7,.5,0], fender:[-.7,.1,.2], rear:[-.7,.1,-.2], wheel:[-.9,0,.15], rwheel:[-.9,0,-.15],
+      windshield:[0,.75,.15], rearwindow:[0,.75,-.2], glass_front:[0,.62,1], glass_rear:[0,.62,-1], quarterglass:[-.7,.5,0], fender:[-.7,.1,.2], rear:[-.7,.1,-.2], wheel:[-.9,0,.15], rwheel:[-.9,0,-.15],
       int_seats:[-.75,.8,.12], int_floor:[-.75,.8,.12], int_dash:[-.75,.8,.12], int_panels:[-.75,.8,.12], int_glass:[-.75,.8,.12], bumperF:[0,0,.8], bumperR:[0,0,-.8], tailgate:[0,.25,-1], headlight:[0,.3,1.1], taillight:[0,.3,-1.1], sill:[-.5,-.05,0], pillar:[-.4,.6,0]};
     const dirOf = id => { const left = id.endsWith('_l'), d = DIR[left ? id.slice(0,-2) : id]||[0,0,0]; return V(left ? -d[0] : d[0], d[1], d[2]); };
     let parts = null, partMeshes = null, marker = null, markerKey = '';
@@ -1039,7 +1039,7 @@
         ctx:!!o.context,
         tick(){ const sc = renderer.domElement.height/(2*Math.tan(camera.fov*Math.PI/360)); layers.forEach(L=>{ L.pts.material.uniforms.scale.value = sc; }); },
         exit(){
-          cleanups.splice(0).forEach(f=>{ try{ f(); }catch(_){} }); setDecClip(null); meshesW.forEach(m=>{ delete m.raycast; }); layers.forEach(L=>{ L.remove(); }); restore.forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); geoRestore.forEach(([m,g])=>{ if(!g){ m.visible = true; return; } m.geometry.dispose(); m.geometry = g; }); for(const id in parts) parts[id].visible = was[id]!==false;
+          cleanups.splice(0).forEach(f=>{ try{ f(); }catch(_){} }); meshesW.forEach(m=>{ if(m.userData && m.userData.kind==='glass') m.visible = true; }); setDecClip(null); meshesW.forEach(m=>{ delete m.raycast; }); layers.forEach(L=>{ L.remove(); }); restore.forEach(([m,mt])=>{ m.material.dispose(); m.material = mt; }); geoRestore.forEach(([m,g])=>{ if(!g){ m.visible = true; return; } m.geometry.dispose(); m.geometry = g; }); for(const id in parts) parts[id].visible = was[id]!==false;
           if(marker) marker.visible = true; controls.enabled = true; controls.enableRotate = true; controls.enablePan = false; controls.touches = {ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_ROTATE}; controls.mouseButtons = {LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN}; controls.minDistance = old.min; controls.maxDistance = old.max;
           WU.uLay.value.x = -1; working = null; home();
         }
@@ -1103,6 +1103,8 @@
         tint(hex, op){   // vetro ben visibile nella vista di lavoro: azzurro semi-trasparente (si ripristina all'uscita)
           meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass') return; restore.push([m, m.material]);
             m.material = new THREE.MeshBasicMaterial({color:hex||0x7fd0ff, transparent:true, opacity:op||.45, side:THREE.DoubleSide, depthWrite:false, clippingPlanes:clipPl}); }); draw(); },
+        pane(v){   // vetro del pezzo: opacità (0 = tolto). Il tocco continua a funzionare
+          meshesW.forEach(m=>{ if(!m.userData || m.userData.kind!=='glass' || !m.parent || m.parent!==parts[o.part]) return; m.visible = v>0; if(v>0 && m.material.isMeshBasicMaterial) m.material.opacity = v; }); restore.length && draw(); },
         mode(m){ const wk = m!=='orbit'; controls.enabled = !locked || m==='orbit'; controls.enableRotate = !wk; controls.enableZoom = true; controls.enablePan = wk; controls.screenSpacePanning = true;
           controls.touches = wk ? {ONE:-1, TWO:THREE.TOUCH.DOLLY_PAN} : {ONE:THREE.TOUCH.ROTATE, TWO:THREE.TOUCH.DOLLY_ROTATE}; controls.mouseButtons = wk ? {LEFT:-1, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN} : {LEFT:THREE.MOUSE.ROTATE, MIDDLE:THREE.MOUSE.DOLLY, RIGHT:THREE.MOUSE.PAN}; canvas.style.cursor = wk ? 'crosshair' : 'grab'; },
         zoom(f){ const off = camera.position.clone().sub(controls.target), r = off.length(), r2 = Math.max(controls.minDistance||.2, Math.min(controls.maxDistance||50, r/f)); camera.position.copy(controls.target).addScaledVector(off.normalize(), r2); controls.update(); draw(); },

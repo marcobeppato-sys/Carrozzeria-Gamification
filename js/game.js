@@ -40,11 +40,11 @@
       {play:true, n:'Con airbag e alzacristallo', d:'Si mette in sicurezza l\'auto (batteria e airbag), si blocca il vetro, poi si smonta.'},
       {play:true, n:'Auto elettrica', d:'Alta tensione: disattivazione, attesa e misura dell\'assenza di tensione prima di smontare.'}]},
     cristalli:{name:'Cambio cristalli', icon:'🪟', levels:[
-      {play:true, n:'Parabrezza semplice', d:'Tolgo modanature, taglio il vetro vecchio, preparo la flangia, incollo il vetro nuovo.'},
-      {play:true, n:'Parabrezza con sensori', d:'In più si scollegano il sensore pioggia e lo specchietto, e si controlla la flangia.'},
-      {play:true, n:'Parabrezza con telecamera', d:'In più si smonta la telecamera ADAS e dopo il montaggio si ricalibra.'},
-      {play:true, n:'Lunotto con sbrinatore', d:'Si lavora sul vetro posteriore: sbrinatore, guarnizione e rimontaggio.'},
-      {play:true, n:'Casi misti', d:'Imprevisti: caldo, tempi, controlli. Serve scegliere bene.'}]},
+      {play:true, n:'Base', d:'Tutte le fasi: smontaggio, filo, raschiatura, sigillante, ventose e controlli.'},
+      {play:true, n:'Preciso', d:'Stesse fasi: il bordo va lavorato con più cura.'},
+      {play:true, n:'Esperto', d:'Stesse fasi: quasi tutto il bordo va lavorato.'},
+      {play:true, n:'Professionista', d:'Stesse fasi, con pochissimo margine sul bordo.'},
+      {play:true, n:'Maestro', d:'Stesse fasi: nessun buco sul bordo.'}]},
     mascheratura:{name:'Mascheratura', icon:'🎭', levels:[
       {play:true, n:'Pezzo smontato', d:'Il pezzo è fuori dall\'auto: si maschera poco, solo bordi e parti che non si verniciano.'},
       {play:true, n:'Parzialmente smontato', d:'Maniglia e specchietto tolti, il pannello resta sull\'auto: fessure e pannelli vicini.'},
@@ -56,7 +56,7 @@
   const CLIP = new Proxy({}, {get:(o,k)=>LAB.clipFor ? LAB.clipFor(k) : null});   // tagli netti dei pezzi: dipendono dall'auto
   const WITH_LEVELS = {carteggiatura:1, lattoneria:1, incartamento:1, verniciatura:1, smontaggio:1, cristalli:1};   // smontaggio, mascheratura e verniciatura: nessun livello
   const INFO = {
-    smontaggio:'Togli i pezzi nell\'ordine giusto, con i DPI.', cristalli:'Cambia parabrezza e lunotto: taglio, primer, colla e posa.',
+    smontaggio:'Togli i pezzi nell\'ordine giusto, con i DPI.', cristalli:'Cambia parabrezza e lunotto: filo, raschiatura, sigillante e ventose.',
     carteggiatura:'Togli il danno dalla vernice con la carta abrasiva.', lattoneria:'Rimetti in forma la lamiera.',
     incartamento:'Proteggi quello che non va verniciato.', verniciatura:'Stendi la vernice a regola d\'arte.',
     detailing:'Lavaggio a mano, interni e protezione.', wrapping:'Pellicole adesive: progetta la tua auto in 3D e applicala.'};
