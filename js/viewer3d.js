@@ -26,6 +26,59 @@
   LAB.zoneBounds = ()=>ZB;
   LAB.clipFor = part=>{ const b = ZB, y = [0.46,0.95]; if(b.clip && b.clip[part]) return b.clip[part];   // tagli netti dei pezzi (coordinate di riferimento), derivati dai confini dell'auto
     return part==='door' ? {z:[b.doorR+.04, b.fenderF-.03], y} : part==='rdoor' ? {z:[b.doorR-.76, b.doorR-.04], y} : part==='fender' ? {z:[b.fenderF-.01, b.fenderF+.66], y:[.5,1.05]} : part==='rear' ? {z:[-1.62,-.95], y:[.5,1.05]} : null; };
+  /* sagoma di ogni cofano vista dall'alto: punti (pixel di una pianta 900x900, x -1.1..1.1 m, z 0.3..2.5 m) della metà destra,
+     dal centro sotto il parabrezza al centro davanti: bordo lungo il vetro, fianchi, giro attorno ai fari, linea dritta tra i fari */
+  const HOODS = {
+    'toyota-innova':'450,420 560,417 650,408 737,393 762,432 795,545 796,600 785,660 748,708 690,765 636,806 450,806',
+    'audi-a3-sedan':'450,380 525,377 585,371 668,352 735,316 770,272 800,350 803,375 794,520 787,600 797,604 768,668 720,728 660,778 620,796 450,796',
+    'black-car':'450,358 590,350 760,330 808,312 835,380 808,450 780,545 720,690 668,795 640,824 450,824',
+    'bmw-m3-g80':'450,297 545,292 640,273 710,246 746,215 768,260 776,330 778,500 777,625 779,648 757,694 720,724 680,757 650,772 450,772',
+    'ferrari-849-testarossa':'450,475 560,470 650,447 690,380 720,325 775,355 808,405 810,450 795,560 778,665 708,698 632,722 450,722',
+    'honda-civic':'450,388 530,386 605,374 675,345 736,300 776,345 790,385 783,500 770,630 728,695 668,740 615,767 450,767',
+    'old-car-lowpoly':'450,150 692,143 668,270 640,370 590,520 562,584 450,584',
+    'pagani-huayra-bc':'450,400 545,390 630,355 690,290 712,228 690,400 680,480 670,590 672,700 580,740 485,768 450,768',
+    'bugatti-veyron':'450,480 490,503 560,492 650,456 742,393 705,520 670,640 650,705 615,775 590,808 450,808'
+  };
+  const hoodPoly = id => { if(!HOODS[id]) return null; const h = HOODS[id].split(' ').map(q=>{ const [a,b] = q.split(',').map(Number); return [a/900*2.2-1.1, b/900*2.2+.3]; });
+    return h.concat(h.slice(1,-1).reverse().map(([x,z])=>[-x,z])); };
+  const inPoly = (P, x, z) => { let c = false; for(let i=0,j=P.length-1;i<P.length;j=i++){ const a = P[i], b = P[j]; if((a[1]>z)!==(b[1]>z) && x < (b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0]) c = !c; } return c; };
+  const HOOD_Y = .55;
+  /* taglia i triangoli della carrozzeria lungo la sagoma, così il bordo del cofano è netto */
+  function cutHood(THREE, mesh, P){
+    const g = mesh.geometry, pos = g.attributes.position, ix = g.index, n = ix ? ix.count : pos.count, M = mesh.matrixWorld, v = new THREE.Vector3();
+    const names = Object.keys(g.attributes), size = names.map(k=>g.attributes[k].itemSize), extra = names.map(()=>[]), W = [];
+    const world = i=>{ if(!W[i]){ v.fromBufferAttribute(pos,i).applyMatrix4(M); W[i] = [v.x,v.y,v.z]; } return W[i]; };
+    const val = (k,i,c)=>{ const a = g.attributes[names[k]]; return i<pos.count ? a.getComponent(i,c) : extra[k][(i-pos.count)*size[k]+c]; };
+    let count = pos.count; const cache = new Map();
+    const lerp = (i,j,t)=>{ const key = i<j ? i+':'+j+':'+t : j+':'+i+':'+(1-t); let r = cache.get(key); if(r!==undefined) return r;
+      names.forEach((nm,k)=>{ for(let c=0;c<size[k];c++){ const a = val(k,i,c); extra[k].push(a+(val(k,j,c)-a)*t); } });
+      const A = world(i), B = world(j); W[count] = [0,1,2].map(c=>A[c]+(B[c]-A[c])*t); cache.set(key, count); return count++; };
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; P.forEach(([x,z])=>{ x0 = Math.min(x0,x); x1 = Math.max(x1,x); z0 = Math.min(z0,z); z1 = Math.max(z1,z); });
+    const nearEdge = (A,B,C)=>{ const ax = Math.min(A[0],B[0],C[0]), bx = Math.max(A[0],B[0],C[0]), az = Math.min(A[2],B[2],C[2]), bz = Math.max(A[2],B[2],C[2]);
+      return P.some((a,i)=>{ const b = P[(i+1)%P.length]; if(Math.max(a[0],b[0])<ax || Math.min(a[0],b[0])>bx || Math.max(a[1],b[1])<az || Math.min(a[1],b[1])>bz) return false;
+        const side = q=>Math.sign((b[0]-a[0])*(q[2]-a[1])-(b[1]-a[1])*(q[0]-a[0])), s = [side(A),side(B),side(C)]; return !(s.every(q=>q>0) || s.every(q=>q<0)); }); };
+    const out = []; let changed = false;
+    const tri = (i,j,k,d)=>{
+      const A = world(i), B = world(j), C = world(k);
+      if(Math.max(A[1],B[1],C[1])<HOOD_Y || !nearEdge(A,B,C)){ out.push(i,j,k); return; }
+      const e = (a,b)=>Math.hypot(a[0]-b[0], a[2]-b[2]), l = [e(A,B), e(B,C), e(C,A)], mx = Math.max(...l);
+      if(mx>.07 && d<7){ changed = true; if(mx===l[0]){ const m = lerp(i,j,.5); tri(i,m,k,d+1); tri(m,j,k,d+1); } else if(mx===l[1]){ const m = lerp(j,k,.5); tri(i,j,m,d+1); tri(i,m,k,d+1); } else { const m = lerp(k,i,.5); tri(i,j,m,d+1); tri(m,j,k,d+1); } return; }
+      const t = [i,j,k], in_ = t.map(q=>inPoly(P, world(q)[0], world(q)[2])), num = in_.filter(Boolean).length;
+      if(num===0 || num===3){ out.push(i,j,k); return; }
+      const lone = in_.indexOf(num===1), a = t[lone], b = t[(lone+1)%3], c = t[(lone+2)%3];
+      const cross = (p,q)=>{ let lo = 0, hi = 1; const Q = world(p), R = world(q); for(let s=0;s<12;s++){ const m = (lo+hi)/2; if(inPoly(P, Q[0]+(R[0]-Q[0])*m, Q[2]+(R[2]-Q[2])*m)===in_[lone]) lo = m; else hi = m; } return lerp(p,q,(lo+hi)/2); };
+      const ab = cross(a,b), ac = cross(a,c); changed = true;
+      out.push(a,ab,ac, ab,b,c, ab,c,ac);
+    };
+    for(let i=0;i<n;i+=3){ const a = ix ? ix.getX(i) : i, b = ix ? ix.getX(i+1) : i+1, c = ix ? ix.getX(i+2) : i+2;
+      const A = world(a), B = world(b), C = world(c);
+      if(Math.max(A[0],B[0],C[0])<x0 || Math.min(A[0],B[0],C[0])>x1 || Math.max(A[2],B[2],C[2])<z0 || Math.min(A[2],B[2],C[2])>z1) out.push(a,b,c); else tri(a,b,c,0); }
+    if(!changed) return null;
+    const ng = new THREE.BufferGeometry();
+    names.forEach((nm,k)=>{ const s = size[k], arr = new Float32Array(count*s); for(let i=0;i<count;i++) for(let c=0;c<s;c++) arr[i*s+c] = val(k,i,c); ng.setAttribute(nm, new THREE.BufferAttribute(arr,s)); });
+    ng.setIndex(out); return ng;
+  }
+
   function classify(mesh, p){
     const mat = (mesh.material && mesh.material.name) || '';
     const side = p.x>0 ? '_l' : '', ax = Math.abs(p.x);
@@ -221,7 +274,12 @@
     /* le lenti dei fari posteriori sono spesso vetro (Light_Glass, taillight...): non fanno parte del lunotto */
     const isLens = mesh => mesh.userData.kind==='glass' && (/light|lamp|lanterna|fanal/i.test((mesh.material.name||'')+' '+(mesh.name||'')) || (veh.lensMaterials||[]).includes(mesh.material.name));
     const kindOf = mesh => isLens(mesh) ? 'light' : mesh.userData.kind;
-    const cls = (mesh, p) => { const r = toRef(p), z = veh.profile==='innova' ? classify(mesh, r) : classifyByKind(kindOf(mesh), r); return hero ? heroPart(z, r) : z; };
+    const HP = hoodPoly(veh.id);
+    const cls = (mesh, p) => { const r = toRef(p); let z = veh.profile==='innova' ? classify(mesh, r) : classifyByKind(kindOf(mesh), r);
+      if(HP){ const k = mesh.userData.kind || (mesh.material && mesh.material.name==='Paint' ? 'body' : ''), inside = p.y>HOOD_Y && inPoly(HP, p.x, p.z);
+        if(k==='body' && inside) z = 'hood';
+        else if(z==='hood') z = inside ? null : p.z>HP[HP.length>>1][1]-.02 && p.z>1.6 ? 'bumperF' : Math.abs(p.x)>.5 && p.z>1.1 ? 'fender'+(p.x>0 ? '_l' : '') : null; }
+      return hero ? heroPart(z, r) : z; };
     const label = id => hero ? heroName(id) : nameOf(id);
     const meshes = []; const owned = []; const own = x => (owned.push(x), x);
     car.traverse(o=>{ if(o.isMesh){ o.castShadow = true; meshes.push(o);
@@ -240,6 +298,7 @@
     } });
 
     /* i riquadri di ingombro del modello non sono affidabili: senza ricalcolarli il clic sulle parti (es. la portiera) non trova mai nulla */
+    { const P = hoodPoly(veh.id); if(P) meshes.forEach(m=>{ if(m.userData.kind!=='body') return; const g = cutHood(THREE, m, P); if(g) m.geometry = own(g); }); }
     new Set(meshes.map(m=>m.geometry)).forEach(g=>{ g.computeBoundingBox(); g.computeBoundingSphere(); });
 
     { const bodyNames = new Set(meshes.filter(o=>o.userData.kind==='body').map(o=>o.material.name)); meshes.forEach(o=>{ if(o.userData.kind==='other' && bodyNames.has(o.material.name)) o.userData.kind = 'body'; }); }   // stessa vernice della carrozzeria (es. archi dei parafanghi della BMW, verdi): segue il colore scelto
@@ -1008,7 +1067,7 @@
         });
       }
       /* pulizia del pezzo: via i triangoli lunghi e sottili che escono dal bordo (spuntoni) e i pezzetti staccati dal corpo principale */
-      if(!o.whole){
+      if(!o.whole && o.part!=='hood'){
         const mx = Math.max(size.x,size.y,size.z), LMAX = mx*.09, pa = V(), pb = V(), pc = V(), e1 = V(), e2 = V(), cr = V(), tmpv = V();
         meshesW.forEach(m=>{
           if(!m.userData || m.userData.part!==o.part || (m.userData.kind && m.userData.kind!=='body')) return;
@@ -1037,7 +1096,7 @@
         });
       }
       /* taglio netto: i bordi del pezzo vengono tagliati con piani sui limiti 'robusti' (percentili) del pezzo: niente punte che escono dal bordo */
-      if(!o.whole && !o.clip && !o.context && renderer && !o.noTrim){
+      if(!o.whole && !o.clip && !o.context && renderer && !o.noTrim && o.part!=='hood'){
         const xs = [], ys = [], zs = [], a1 = V(), b1 = V(), c1 = V(); let nm = 0;
         meshesW.forEach(m=>{
           if(!m.userData || m.userData.part!==o.part || (m.userData.kind && m.userData.kind!=='body')) return;
