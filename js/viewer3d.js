@@ -1007,6 +1007,57 @@
           if(out.length>=30){ const ng = new THREE.BufferGeometry(); for(const [k,at] of Object.entries(g.attributes)) ng.setAttribute(k, at); ng.setIndex(out); geoRestore.push([m, g]); m.geometry = ng; }
         });
       }
+      /* pulizia del pezzo: via i triangoli lunghi e sottili che escono dal bordo (spuntoni) e i pezzetti staccati dal corpo principale */
+      if(!o.whole){
+        const mx = Math.max(size.x,size.y,size.z), LMAX = mx*.09, pa = V(), pb = V(), pc = V(), e1 = V(), e2 = V(), cr = V(), tmpv = V();
+        meshesW.forEach(m=>{
+          if(!m.userData || m.userData.part!==o.part || (m.userData.kind && m.userData.kind!=='body')) return;
+          const g = m.geometry, P = g.attributes.position, ix = g.index; if(!P) return;
+          const n = ix ? ix.count : P.count; if(n<1500) return;
+          const T = [], par = new Map(), key = i=>{ tmpv.fromBufferAttribute(P,i).applyMatrix4(m.matrixWorld); const q = 800/mx; return Math.round(tmpv.x*q)+","+Math.round(tmpv.y*q)+","+Math.round(tmpv.z*q); };
+          const find = k=>{ let r = k; while(par.get(r)!==r) r = par.get(r); while(par.get(k)!==r){ const nx = par.get(k); par.set(k,r); k = nx; } return r; };
+          let sl = 0;
+          for(let i=0;i<n;i+=3){
+            const i0 = ix ? ix.getX(i) : i, i1 = ix ? ix.getX(i+1) : i+1, i2 = ix ? ix.getX(i+2) : i+2;
+            pa.fromBufferAttribute(P,i0).applyMatrix4(m.matrixWorld); pb.fromBufferAttribute(P,i1).applyMatrix4(m.matrixWorld); pc.fromBufferAttribute(P,i2).applyMatrix4(m.matrixWorld);
+            e1.subVectors(pb,pa); e2.subVectors(pc,pa); const ar = cr.crossVectors(e1,e2).length()/2, L2 = Math.max(e1.lengthSq(), e2.lengthSq(), pb.distanceToSquared(pc));
+            if(L2 > LMAX*LMAX && (ar<1e-12 || L2/(2*ar) > 4)){ sl++; continue; }
+            T.push(i0,i1,i2);
+          }
+          /* isole: componenti connesse per posizione dei vertici */
+          const ks = []; for(let t=0;t<T.length;t++){ ks[t] = key(T[t]); if(!par.has(ks[t])) par.set(ks[t], ks[t]); }
+          for(let t=0;t<T.length;t+=3){ const r0 = find(ks[t]); for(let q=1;q<3;q++){ const r = find(ks[t+q]); if(r!==r0) par.set(r, r0); } }
+          const cnt = new Map(); for(let t=0;t<T.length;t+=3){ const r = find(ks[t]); cnt.set(r,(cnt.get(r)||0)+1); }
+          let big = 0; cnt.forEach(v=>{ if(v>big) big = v; });
+          const out = []; for(let t=0;t<T.length;t+=3){ if(cnt.get(find(ks[t])) >= Math.max(40, big*.04)) out.push(T[t],T[t+1],T[t+2]); }
+          if(out.length < T.length*.5 || out.length < 30 || (out.length===n && !sl)) return;
+          const ng = new THREE.BufferGeometry(); for(const [k,at] of Object.entries(g.attributes)) ng.setAttribute(k, at); ng.setIndex(out);
+          const ex = geoRestore.find(r=>r[0]===m); if(ex && ex[1]){ g.dispose(); } else geoRestore.push([m, g]);
+          m.geometry = ng; if(m.userData) m.userData.bvh = null;
+        });
+      }
+      /* taglio netto: i bordi del pezzo vengono tagliati con piani sui limiti 'robusti' (percentili) del pezzo: niente punte che escono dal bordo */
+      if(!o.whole && !o.clip && !o.context && renderer && !o.noTrim){
+        const xs = [], ys = [], zs = [], a1 = V(), b1 = V(), c1 = V(); let nm = 0;
+        meshesW.forEach(m=>{
+          if(!m.userData || m.userData.part!==o.part || (m.userData.kind && m.userData.kind!=='body')) return;
+          const g = m.geometry, P = g.attributes.position, ix = g.index; if(!P) return; nm++;
+          const n = ix ? ix.count : P.count;
+          for(let i=0;i<n;i+=3){
+            const i0 = ix ? ix.getX(i) : i, i1 = ix ? ix.getX(i+1) : i+1, i2 = ix ? ix.getX(i+2) : i+2;
+            a1.fromBufferAttribute(P,i0).applyMatrix4(m.matrixWorld); b1.fromBufferAttribute(P,i1).applyMatrix4(m.matrixWorld); c1.fromBufferAttribute(P,i2).applyMatrix4(m.matrixWorld);
+            xs.push((a1.x+b1.x+c1.x)/3); ys.push((a1.y+b1.y+c1.y)/3); zs.push((a1.z+b1.z+c1.z)/3);
+          }
+        });
+        if(nm && xs.length>300){
+          const q = (arr,p)=>{ const t = Float32Array.from(arr).sort(); return t[Math.max(0,Math.min(t.length-1,Math.floor(p*(t.length-1))))]; };
+          const QQ = /door/i.test(o.part) ? .13 : .05; const ex = (arr)=>{ const a = q(arr,QQ), b = q(arr,1-QQ), d = (b-a)*QQ/(1-2*QQ); return [a-d, b+d]; }; const [x0,x1] = ex(xs), [y0,y1] = ex(ys), [z0,z1] = ex(zs);
+          const pad = 0;
+          renderer.localClippingEnabled = true;
+          clipPl.push(new THREE.Plane(V(1,0,0), -x0+pad), new THREE.Plane(V(-1,0,0), x1+pad), new THREE.Plane(V(0,1,0), -y0+pad), new THREE.Plane(V(0,-1,0), y1+pad), new THREE.Plane(V(0,0,1), -z0+pad), new THREE.Plane(V(0,0,-1), z1+pad));
+          meshesW.forEach(m=>{ if(!m.userData || m.userData.part!==o.part) return; restore.push([m, m.material]); const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; mt.customProgramCacheKey = m.material.customProgramCacheKey; } mt.clippingPlanes = clipPl; mt.side = THREE.DoubleSide; m.material = mt; clipMats.push(mt); });
+        }
+      }
       const swapped = [];
       const old = {min:controls.minDistance, max:controls.maxDistance, floor:floor && floor.visible};
       controls.minDistance = .35; controls.maxDistance = o.whole ? 16 : 6;
