@@ -261,7 +261,7 @@
       hud.querySelector('.gm-exit').onclick = ()=>done();
       car.work({part, outward:/^(fender|rear)(_l)?$/.test(part), zoom:lv.zoom||1, clip:window.__clip||CLIP[part.replace(/_l$/,'')]||null, also: part==='door' || part==='door_l' ? ['handle'+(part.endsWith('_l')?'_l':'')] : part==='rdoor' || part==='rdoor_l' ? ['rhandle'+(part.endsWith('_l')?'_l':'')] : []}).then(w=>{
         if(!w){ LAB.modal('<h2 class="kr">PARTE NON DISPONIBILE</h2><p>Questa parte non si trova su questo veicolo. Scegline un\'altra.</p>', [{label:'OK', fn:done}]); return; }
-        W = w;
+        W = w; window.__W = w;
         const {ext} = w.frame, scr = [], rnd = (a,b)=>a+Math.random()*(b-a);
         /* 2 o 3 graffi, ciascuno una riga curva fatta di puntini sulla superficie */
         const nScr = lv.count||2, layer = w.dots(nScr*90, '#e9eef5', .013), trail = w.dots(3600, '#9aa3ad', .014);

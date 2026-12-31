@@ -26,7 +26,10 @@
     bins.length = 0; picked.forEach(c=>bins.push(c));
     const eset = new Set(edge.map(([i,j])=>key(i,j)));
     w.__inner = cells.filter(([i,j])=>!eset.has(key(i,j)) && [[2,0],[-2,0],[0,2],[0,-2]].every(([di,dj])=>comp.has(key(i+di,j+dj)))).map(([i,j])=>grid[i][j]).filter(Boolean);
-    const outl = bins.map(({i,j})=>{ const dx = cx-i, dy = cy-j, L = Math.hypot(dx,dy)||1, a = Math.round(i+dx/L*1.2), b = Math.round(j+dy/L*1.2); return (comp.has(key(a,b)) && grid[a][b]) || grid[i][j]; });
+    const gl2 = (aa,bb)=> w.surfaceOf ? (w.surfaceOf(aa,bb,'windshield') || w.surfaceOf(aa,bb,'rearwindow')) : null;
+    const outl = bins.map(({i,j})=>{ const aa = (-1.15+2.3*i/GX)*ext.u, bb = (-1.15+2.3*j/GY)*ext.v; let best = grid[i][j], k = 1;   // si va fino al vero bordo del vetro, poi un filo dentro
+      for(let t=1; t<=14; t++){ const h = gl2(aa*(1+t*.005), bb*(1+t*.005)); if(h){ best = h; k = 1+t*.005; } else break; }
+      const back = gl2(aa*(k-.012), bb*(k-.012)); return back || best; });
     w.__outl = outl; return outl;
   };
   G2.glassPick = (w, mode)=>{
@@ -58,7 +61,7 @@
     const guide = w.dots(320, o.color||'#ffd60a', .045), done = w.dots(320, o.done||'#34c759', .05);
     P.forEach(p=>{ p.gi = guide.add(p.sp.point, p.sp.normal, .9); p.di = done.add(p.sp.point, p.sp.normal, 0); });
     let nDone = 0, fin = false;
-    const need = Math.max(4, Math.floor(P.length*(easy() ? .5 : .93)));
+    const need = Math.max(4, Math.floor(P.length*(easy() ? .5 : .82)));
     const upd = ()=>{ countEl.textContent = o.label+': '+Math.min(100, Math.round(nDone/P.length*100))+'%'; S.progress(Math.min(1, nDone/need)); };
     upd();
     S.setMove(h=>{
