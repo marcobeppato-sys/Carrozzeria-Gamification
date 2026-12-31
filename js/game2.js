@@ -228,7 +228,7 @@
         const inStrip = e=>{ const r = cv.getBoundingClientRect(); return e.clientX - r.left < r.width*.3; };
         const pinchHands = ()=>[...hands.values()].filter(q=>q.role==='pinch');
         cv.addEventListener('pointerdown', e=>{ if(e.button!==0 || mode!=='work') return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-          const hd = {x:e.clientX, y:e.clientY, role: !W.pick(e) ? 'rot' : 'work'};
+          const hd = {x:e.clientX, y:e.clientY, role: (!W.pick(e) && !(h.noRot && h.noRot())) ? 'rot' : 'work'};
           { const w0 = [...hands.values()].find(q=>q.role==='work' || q.role==='rot');
             if(w0){ w0.role = 'pinch'; hd.role = 'pinch'; down = false; pinchD = Math.hypot(hd.x-w0.x, hd.y-w0.y); pinchM = [(hd.x+w0.x)/2, (hd.y+w0.y)/2]; }
             else if(hd.role==='work'){ down = true; if(!keepPanel) work.classList.remove('open'); if(onMove && W){ const h = W.pick(e); if(h) onMove(h, e); } } }
@@ -258,7 +258,7 @@ LAB.gestures = function(cv, W, h){
   const inStrip = e=>{ const r = cv.getBoundingClientRect(); return e.clientX - r.left < r.width*.3; };
   const ph = ()=>[...hands.values()].filter(q=>q.role==='pinch');
   cv.addEventListener('pointerdown', e=>{ if(e.button!==0 || !h.active()) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-    const hd = {x:e.clientX, y:e.clientY, role: !W.pick(e) ? 'rot' : 'work'};
+    const hd = {x:e.clientX, y:e.clientY, role: (!W.pick(e) && !(h.noRot && h.noRot())) ? 'rot' : 'work'};
     { const w0 = [...hands.values()].find(q=>q.role==='work' || q.role==='rot');
       if(w0){ if(w0.role==='work') h.end(e); w0.role = 'pinch'; hd.role = 'pinch'; pinchD = Math.hypot(hd.x-w0.x, hd.y-w0.y); pinchM = [(hd.x+w0.x)/2, (hd.y+w0.y)/2]; } else if(hd.role==='work') h.start(e); }
     hands.set(e.pointerId, hd); }, true);

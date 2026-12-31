@@ -1050,12 +1050,24 @@
           }
         });
         if(nm && xs.length>300){
-          const q = (arr,p)=>{ const t = Float32Array.from(arr).sort(); return t[Math.max(0,Math.min(t.length-1,Math.floor(p*(t.length-1))))]; };
-          const QQ = /door/i.test(o.part) ? .13 : .05; const ex = (arr)=>{ const a = q(arr,QQ), b = q(arr,1-QQ), d = (b-a)*QQ/(1-2*QQ); return [a-d, b+d]; }; const [x0,x1] = ex(xs), [y0,y1] = ex(ys), [z0,z1] = ex(zs);
-          const pad = 0;
-          renderer.localClippingEnabled = true;
-          clipPl.push(new THREE.Plane(V(1,0,0), -x0+pad), new THREE.Plane(V(-1,0,0), x1+pad), new THREE.Plane(V(0,1,0), -y0+pad), new THREE.Plane(V(0,-1,0), y1+pad), new THREE.Plane(V(0,0,1), -z0+pad), new THREE.Plane(V(0,0,-1), z1+pad));
-          meshesW.forEach(m=>{ if(!m.userData || m.userData.part!==o.part) return; restore.push([m, m.material]); const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; mt.customProgramCacheKey = m.material.customProgramCacheKey; } mt.clippingPlanes = clipPl; mt.side = THREE.DoubleSide; m.material = mt; clipMats.push(mt); });
+          /* rettangolo pieno piu' grande nella vista del pezzo: bordi dritti, niente denti */
+          const N = 44, pu = [], pw = [], p3 = V(); let u0 = 1e9, u1 = -1e9, w0 = 1e9, w1 = -1e9;
+          for(let k=0;k<xs.length;k++){ p3.set(xs[k],ys[k],zs[k]); const uu = p3.dot(U), ww = p3.dot(W); pu.push(uu); pw.push(ww); if(uu<u0)u0=uu; if(uu>u1)u1=uu; if(ww<w0)w0=ww; if(ww>w1)w1=ww; }
+          const g = new Uint16Array(N*N), du = (u1-u0)/N || 1, dw = (w1-w0)/N || 1;
+          for(let k=0;k<pu.length;k++){ const a = Math.min(N-1,Math.floor((pu[k]-u0)/du)), b = Math.min(N-1,Math.floor((pw[k]-w0)/dw)); g[b*N+a]++; }
+          const thr = Math.max(1, Math.round(pu.length/(N*N)*.15));
+          const S = new Int32Array((N+1)*(N+1)); for(let b=0;b<N;b++) for(let a=0;a<N;a++) S[(b+1)*(N+1)+a+1] = (g[b*N+a]>=thr?1:0) + S[b*(N+1)+a+1] + S[(b+1)*(N+1)+a] - S[b*(N+1)+a];
+          const sum = (a0,b0,a1,b1)=> S[b1*(N+1)+a1]-S[b0*(N+1)+a1]-S[b1*(N+1)+a0]+S[b0*(N+1)+a0];
+          let best = null, bestA = 0;
+          for(let a0=0;a0<N;a0++) for(let a1=a0+4;a1<=N;a1++) for(let b0=0;b0<N;b0++) for(let b1=b0+4;b1<=N;b1++){
+            const ar = (a1-a0)*(b1-b0); if(ar<=bestA) continue; if(sum(a0,b0,a1,b1) >= ar*.965){ bestA = ar; best = [a0,b0,a1,b1]; }
+          }
+          if(best && bestA > N*N*.25){
+            renderer.localClippingEnabled = true;
+            const [a0,b0,a1,b1] = best, ua = u0+a0*du, ub = u0+a1*du, wa = w0+b0*dw, wb = w0+b1*dw;
+            clipPl.push(new THREE.Plane(U.clone(), -ua), new THREE.Plane(U.clone().negate(), ub), new THREE.Plane(W.clone(), -wa), new THREE.Plane(W.clone().negate(), wb));
+            meshesW.forEach(m=>{ if(!m.userData || m.userData.part!==o.part) return; restore.push([m, m.material]); const mt = m.material.clone(); if(m.material.onBeforeCompile){ mt.onBeforeCompile = m.material.onBeforeCompile; mt.customProgramCacheKey = m.material.customProgramCacheKey; } mt.clippingPlanes = clipPl; mt.side = THREE.DoubleSide; m.material = mt; clipMats.push(mt); });
+          }
         }
       }
       const swapped = [];

@@ -321,7 +321,7 @@
         };
         const dn = e=>{ ptrs.add(e.pointerId); if(ptrs.size>1){ down = false; return; } if(mode!=='work' || (phase!==2 && phase!==4 && phase!==7) || e.button!==0) return; work.classList.remove('open'); down = true; last = null; hist = []; strokes++; try{ cv.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); move(e); };
         const up = e=>{ if(e) ptrs.delete(e.pointerId); down = false; };
-        LAB.gestures(cv, w, {active:()=>mode==='work', start:e=>{ ptrs.clear(); dn(e); }, move:e=>move(e), end:e=>up(e)});
+        LAB.gestures(cv, w, {active:()=>mode==='work', noRot:()=>phase===2||phase===4||phase===7, start:e=>{ ptrs.clear(); dn(e); }, move:e=>move(e), end:e=>up(e)});
         if(/[?&]facile\b/.test(location.search)) window.__sandSim = ()=>{ if(phase!==2 && phase!==7) return 'phase'+phase; for(const g of idx) for(let k=0;k<30;k++){ strokes++; touch(g.p); } const p = cleared/total; bar.style.width = (p*100)+'%'; pct.textContent = Math.round(p*100)+'%'; if(p>=GOAL && !finished){ finished = true; setPhase(phase===7 ? 3 : 5); } return p; };
         cv.addEventListener('contextmenu', e=>e.preventDefault());
         hud.querySelectorAll('.gm-tools button').forEach(b=>b.onclick = ()=>{ mode = b.dataset.m; w.mode(mode);
@@ -404,8 +404,8 @@
           phase = n; root.classList.add('working'); root.classList.toggle('wide', n!==2 && n!==7); root.classList.toggle('full', n===2 || n===7); work.classList.toggle('open', n!==7); setTimeout(()=>{ if(W) W.refit(); }, 140);
           { const cur = ORDER.indexOf(n); bar2.innerHTML = ORDER.map((ph,i)=>'<span class="'+(i<cur?'ok':(i===cur?'on':''))+'"><b>'+(i<cur?'✓':i+1)+'</b>'+SNAME[ph]+'</span>').join(''); }
           panel.innerHTML = '';
-          if(n===0||n===3){ const after = n===3; tip.innerHTML = '<b>'+(after?'Pulizia finale':'1 · Sgrassa la zona')+'</b><span>'+(after?'Prima si toglie la polvere di carteggiatura, poi si va avanti.':'Grasso e silicone impastano la carta e si infilano nei graffi.')+'</span>'; askSeq([DEG(after), CLOTH(after)], ()=>startWipe(n)); }
-          else if(n===5){ tip.innerHTML = '<b>Controllo</b><span>Prima di finire controlla che non restino segni.</span>'; askSeq([CTRL], ()=>setPhase(6)); }
+          if(n===0||n===3){ const after = n===3; tip.innerHTML = '<b>'+(after?'Pulizia finale':'1 · Sgrassa la zona')+'</b><span>'+(after?'Prima si toglie la polvere di carteggiatura, poi si va avanti.':'Grasso e silicone impastano la carta e si infilano nei graffi.')+'</span>'; startWipe(n); }
+          else if(n===5){ tip.innerHTML = '<b>Controllo</b><span>Prima di finire controlla che non restino segni.</span>'; setTimeout(()=>setPhase(6), 900); }
           else if(n===6){ tip.innerHTML = '<b>Grana fine</b><span>Ora si affina: serve una grana più fine per togliere i segni della carta precedente.</span>'; pick = {}; renderTools(true, true); }
           else if(n===7){ for(const g of idx){ g.left = 1; layer.setAlpha(g.i, .55); } cleared = 0; removed = 0; finished = false; eff.speed = 1; eff.bad = false; eff.why = ''; bar.style.width = '0%'; pct.textContent = '0%'; tip.innerHTML = '<b>Affina</b><span>Ripassa tutta la zona a <b>piccoli cerchi</b> con la carta fine: servono per togliere i segni lasciati dalla grana precedente.</span>'; panel.innerHTML = '<p class="gm-note">Carta P'+tools.grit+' · a umido · tampone morbido. Fai piccoli cerchi e ripassa più volte.</p>'; }
           else if(false){ startWipe(n); }
