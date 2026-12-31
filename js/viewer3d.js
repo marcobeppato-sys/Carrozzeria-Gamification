@@ -1194,15 +1194,18 @@
           ring(c, on){ if(ring){ ring.visible = on!==false; if(c) ring.material.color.set(c); draw(); } },
           remove(){ scene.remove(outer); draw(); } };
         cleanups.push(()=>{ scene.remove(outer); }); return F; };
+      /* carteggiatura: si lavora solo sulla carrozzeria verniciata, mai su radiatore, griglie, fari o targa */
+      const onlyBody = o.bodyOnly && meshesW.some(x=>x.userData && x.userData.kind==='body');
+      const paintHit = h=>(h && onlyBody && h.object.userData.kind!=='body') ? undefined : h;
       const refit = k=>{ const f2 = Math.max(ext.v*1.12/t, ext.u*1.12/(t*aspect))*(k||o.zoom||1), dn = camera.position.clone().sub(controls.target).normalize();
         controls.target.copy(center); camera.position.copy(center).addScaledVector(dn, Math.max(.8,f2)); controls.update(); draw(); };
       const api2 = {refit, 
         frame:{center, dir, u:U, v:W, ext, size},
         canvas,
-        pick(e){ if(api2.extra){ const x = api2.extra(e); if(x) return x; } ray.setFromCamera(ndc(e), camera); return hitInfo(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4))); },
+        pick(e){ if(api2.extra){ const x = api2.extra(e); if(x) return x; } ray.setFromCamera(ndc(e), camera); return hitInfo(paintHit(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4)))); },
         surface(a, b){   // punto della superficie a (a,b) metri dal centro lungo i due assi del pezzo
           const o2 = center.clone().addScaledVector(U,a).addScaledVector(W,b).addScaledVector(dir,3);
-          ray.set(o2, dir.clone().negate()); return hitInfo(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4)));
+          ray.set(o2, dir.clone().negate()); return hitInfo(paintHit(ray.intersectObjects(meshesW,false).find(h=>!clipPl.some(pl=>pl.distanceToPoint(h.point)<-1e-4))));
         },
         surfaceOf(a, b, pid){   // come surface(), ma cerca il primo punto di un certo pezzo (es. la plancia sotto il vetro)
           const o2 = center.clone().addScaledVector(U,a).addScaledVector(W,b).addScaledVector(dir,3);

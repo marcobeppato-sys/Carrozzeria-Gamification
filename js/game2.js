@@ -94,6 +94,7 @@
     return {
       total, progress:()=>cleared/total,
       move(pt){ for(const g of items){ if(g.left>0 && g.p.distanceTo(pt)<R){ g.left -= .45; if(g.left<=0){ g.left = 0; layer.setAlpha(g.i, 0); cleared++; } else layer.setAlpha(g.i, .8*g.left); } } return cleared/total; },
+      near:pt=>items.some(g=>g.p.distanceTo(pt)<.09),
       remove(){ try{ layer.remove(); }catch(_){} }
     };
   };
@@ -177,7 +178,7 @@
     /* panno da passare con percentuale */
     S.wipe = (opts, then)=>{
       body.innerHTML = '<h3>'+esc(opts.title||'Passa il panno')+'</h3><p class="gm-note">'+(opts.hint||'Tieni premuto e passa il panno su tutto il pezzo.')+'</p>'; layout('full');
-      const t = G2.makeWipe(W, opts); let fin = false; setBar(0);
+      const t = G2.makeWipe(W, opts); let fin = false; setBar(0); S.workAt = opts.zone ? t.near : null;
       onMove = h=>{ const p = t.move(h.point); setBar(p); if(p>=(EASY?.12:(opts.goal||.96)) && !fin){ fin = true; onMove = null; t.remove(); setBar(1); setTimeout(then, 250); } };
     };
     const steps = o.steps;
@@ -185,7 +186,7 @@
       if(!alive) return;
       try{ cur && cur.leave && cur.leave(); }catch(_){}
       if(i>=steps.length){ finish(); return; }
-      idx = i; cur = steps[i]; onMove = null;
+      idx = i; cur = steps[i]; onMove = null; S.workAt = null;
       stepsEl.innerHTML = '<div class="gw-now"><b>Passo '+(i+1)+' di '+steps.length+'</b> · '+esc(steps[i].name)+'</div><div class="gw-dots">'+steps.map((s,k)=>'<i class="'+(k<i?'ok':(k===i?'on':''))+'"></i>').join('')+'</div>';
       body.innerHTML = ''; layout(cur.layout||'wide'); S.tip(cur.name, cur.tip||''); setBar(0);
       cur.enter(S);
@@ -220,15 +221,16 @@
       if(!w){ LAB.modal('<h2 class="kr">PARTE NON DISPONIBILE</h2><p>Questa parte non si trova su questo veicolo. Scegline un\'altra.</p>', [{label:'OK', fn:exit}]); return; }
       W = w; S.w = w;
       const cv = w.canvas;
+      const canWork = hit=>!!hit && (!S.workAt || S.workAt(hit.point));   // fuori dalla zona da lavorare il dito gira il pezzo
       let pinchD = 0, pinchM = null; const hands = new Map(); const rotBy = (e, hd)=>{ if(W && W.nudge){ W.nudge((e.clientX-hd.x)*.008, (e.clientY-hd.y)*.006); } hd.x = e.clientX; hd.y = e.clientY; };
       if(o.twoHand!==false){ if(W.lock) W.lock(true); cv.style.touchAction = 'none';
         /* gesti: striscia a sinistra = gira il pezzo · due dita sul pezzo = zoom · un dito sul pezzo = lavora */
         
-        const showHint = ()=>{ if(!alive) return; if(root.querySelector('.pq')){ setTimeout(showHint, 500); return; } const hint = LAB.el('div','wr-hint'); hint.innerHTML = 'Trascina <b>fuori dal pezzo</b> (o ✋ Gira): gira il pezzo &nbsp;·&nbsp; <b>due dita</b>: zoom e sposta &nbsp;·&nbsp; <b>un dito</b> sul pezzo: lavora'; stage.appendChild(hint); setTimeout(()=>hint.classList.add('off'), 9000); setTimeout(()=>hint.remove(), 10000); }; showHint();
+        const showHint = ()=>{ if(!alive) return; if(root.querySelector('.pq')){ setTimeout(showHint, 500); return; } const hint = LAB.el('div','wr-hint'); hint.innerHTML = '<b>Un dito</b> fuori dalla zona da lavorare: gira il pezzo &nbsp;·&nbsp; <b>due dita</b>: zoom e sposta &nbsp;·&nbsp; <b>un dito</b> sul pezzo: lavora'; stage.appendChild(hint); setTimeout(()=>hint.classList.add('off'), 9000); setTimeout(()=>hint.remove(), 10000); }; showHint();
         const inStrip = e=>{ const r = cv.getBoundingClientRect(); return e.clientX - r.left < r.width*.3; };
         const pinchHands = ()=>[...hands.values()].filter(q=>q.role==='pinch');
         cv.addEventListener('pointerdown', e=>{ if(e.button!==0 || mode!=='work') return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-          const hd = {x:e.clientX, y:e.clientY, role: (!W.pick(e) && !(h.noRot && h.noRot())) ? 'rot' : 'work'};
+          const hd = {x:e.clientX, y:e.clientY, role: canWork(W.pick(e)) ? 'work' : 'rot'};
           { const w0 = [...hands.values()].find(q=>q.role==='work' || q.role==='rot');
             if(w0){ w0.role = 'pinch'; hd.role = 'pinch'; down = false; pinchD = Math.hypot(hd.x-w0.x, hd.y-w0.y); pinchM = [(hd.x+w0.x)/2, (hd.y+w0.y)/2]; }
             else if(hd.role==='work'){ down = true; if(!keepPanel) work.classList.remove('open'); if(onMove && W){ const h = W.pick(e); if(h) onMove(h, e); } } }
@@ -251,14 +253,14 @@
   };
 })();
 
-/* gesti condivisi: striscia a sinistra = gira · due dita = zoom · un dito sul pezzo = lavora */
+/* gesti condivisi: un dito fuori dalla zona = gira · due dita = zoom e sposta · un dito sul pezzo = lavora */
 LAB.gestures = function(cv, W, h){
   if(W.lock) W.lock(true); cv.style.touchAction = 'none';
   const hands = new Map(); let pinchD = 0, pinchM = null;
   const inStrip = e=>{ const r = cv.getBoundingClientRect(); return e.clientX - r.left < r.width*.3; };
   const ph = ()=>[...hands.values()].filter(q=>q.role==='pinch');
   cv.addEventListener('pointerdown', e=>{ if(e.button!==0 || !h.active()) return; e.preventDefault(); try{ cv.setPointerCapture(e.pointerId); }catch(_){}
-    const hd = {x:e.clientX, y:e.clientY, role: (!W.pick(e) && !(h.noRot && h.noRot())) ? 'rot' : 'work'};
+    const hd = {x:e.clientX, y:e.clientY, role: h.isWork(W.pick(e)) ? 'work' : 'rot'};
     { const w0 = [...hands.values()].find(q=>q.role==='work' || q.role==='rot');
       if(w0){ if(w0.role==='work') h.end(e); w0.role = 'pinch'; hd.role = 'pinch'; pinchD = Math.hypot(hd.x-w0.x, hd.y-w0.y); pinchM = [(hd.x+w0.x)/2, (hd.y+w0.y)/2]; } else if(hd.role==='work') h.start(e); }
     hands.set(e.pointerId, hd); }, true);

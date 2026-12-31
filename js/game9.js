@@ -21,6 +21,7 @@
       pts.forEach(({a,b,sp},k)=>{ const t = (a-a0)/((a1-a0)||1), s = (b-b0)/((b1-b0)||1), ia = Math.round((a-a0)/st), ib = Math.round((b-b0)/st);
         if((t<.07||t>.93||s<.08||s>.92) && ia%3===0 && ib%3===0){ const g = guide.add(sp.point, sp.normal, .85), d = done.add(sp.point, sp.normal, 0); if(g>=0 && d>=0) zs.push({p:sp.point, g, d, done:false}); } });
       const total = zs.length || 1; let n = 0, fin = false, lastW = 0, last = null;
+      S.workAt = pt=>zs.some(z=>z.p.distanceTo(pt)<.09);
       S.setMove(h=>{
         if(last && last.distanceTo(h.point) < .006) return; last = h.point;
         const now = performance.now();
@@ -100,6 +101,7 @@
       const tick = setInterval(()=>{ if(fin || !F.held || !F.hit) return; const now = performance.now(); if(now-F.hitT>250) strokeId++; F.hitT = now; apply(F.hit.h, F.hit.e, force(F.hit.e)); }, 160);
       const cleanup = ()=>{ clearInterval(tick); document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('pointerup', onUp, true); document.removeEventListener('pointercancel', onUp, true); meter.remove(); };
       self._off = cleanup;
+      S.workAt = pt=>items.some(i=>i.p.distanceTo(pt)<.08);
 
       S.setMove((h, e)=>{
         const now = performance.now(); if(now-lastT>260) strokeId++; lastT = now;
