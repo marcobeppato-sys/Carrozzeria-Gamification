@@ -15,7 +15,7 @@
   const COLORS = [['Grigio','#6b7280'],['Rosso','#b00000'],['Blu','#0b3d91'],['Verde','#0e6b3a'],['Giallo','#e8a812'],['Arancio','#d35400'],['Nero','#15181c'],['Bianco','#e8e8e6']];
   const PARTS = ['door','rdoor','fender','rear','hood','roof','bumperF','bumperR'];
   const READY = ['door','rdoor','fender','rear','hood','roof','bumperF','bumperR','windshield','rearwindow'];
-  const ST_PARTS = {cristalli:['windshield','rearwindow'], lattoneria:['door','rdoor','fender','rear','hood','roof']};   // lattoneria: solo lamiere, niente paraurti   // parti proprie di una postazione   // parti con taglio pulito: le altre arrivano dopo
+  const ST_PARTS = {cristalli:['windshield','rearwindow']};   // parti proprie di una postazione   // parti con taglio pulito: le altre arrivano dopo
 
   /* danni: tipologie e livelli. play:true = livello giocabile in questo esempio. */
   const DAMAGES = {
@@ -96,7 +96,7 @@
 
     function mountCar(){
       if(car) car.unmount();
-      car = LAB.viewer3d.mount(stage, {view:'hero', transparent:true, paint, onPick:id=>{ if(sel.station && LAB.stations[sel.station] && id && READY.includes(id.replace(/_l$/,'')) && (ST_PARTS[sel.station] ? ST_PARTS[sel.station].includes(id.replace(/_l$/,'')) : !/^(windshield|rearwindow)$/.test(id))){ sel.part = id; renderSetup(); } },
+      car = LAB.viewer3d.mount(stage, {view:'hero', transparent:true, paint, onPick:id=>{ if(sel.station==='lattoneria' && /^bumper/.test(id||'')) return; if(sel.station && LAB.stations[sel.station] && id && READY.includes(id.replace(/_l$/,'')) && (ST_PARTS[sel.station] ? ST_PARTS[sel.station].includes(id) : !/^(windshield|rearwindow)$/.test(id))){ sel.part = id; renderSetup(); } },
         onFail:()=>{ stage.insertAdjacentHTML('beforeend','<p class="gm-fail">Vista 3D non disponibile su questo dispositivo.</p>'); }});
     }
 
@@ -187,12 +187,11 @@
     function renderSetup(){
       keep();
       const st = sel.station, d = LAB.stations[st], dmgs = STATION_DAMAGE[st]||[];
-      if(sel.part && ST_PARTS[st] && !ST_PARTS[st].includes(sel.part.replace(/_l$/,''))) sel.part = null;
       side.className = 'gm-side gm-setup'; side.dataset.st = st;
       let h = '<header class="gs-head"><button class="gm-back" type="button">← postazioni</button><h2><i>'+LAB.icon(st)+'</i>'+esc(d.short)+'</h2><button class="gm-quizbtn" type="button">📚 Quiz</button></header>';
       h += '<section class="gs-parts"><h3>1 · Parte dell\'auto <small>(o toccala sull\'auto)</small></h3><div class="gm-grid">';
       const has = p=>{ try{ return !car || !car.hasPart || car.hasPart(p); }catch(_){ return true; } };
-      (ST_PARTS[st]||PARTS).forEach(p=>{ h += '<button type="button" data-p="'+p+'" '+(READY.includes(p)&&has(p)?'':'disabled ')+(READY.includes(p)&&!has(p)?'class="gm-nopart" ':'')+'aria-pressed="'+(sel.part===p||sel.part===p+'_l')+'">'+esc(LAB.viewer3d.heroName(p))+(!READY.includes(p)?' <small>presto</small>':(has(p)?'':' <small>non su questa auto</small>'))+'</button>'; });
+      (ST_PARTS[st]||(st==='lattoneria' ? PARTS.filter(p=>!/^bumper/.test(p)) : PARTS)).forEach(p=>{ h += '<button type="button" data-p="'+p+'" '+(READY.includes(p)&&has(p)?'':'disabled ')+(READY.includes(p)&&!has(p)?'class="gm-nopart" ':'')+'aria-pressed="'+(sel.part===p||sel.part===p+'_l')+'">'+esc(LAB.viewer3d.heroName(p))+(!READY.includes(p)?' <small>presto</small>':(has(p)?'':' <small>non su questa auto</small>'))+'</button>'; });
       h += '</div></section><section class="gs-rest">';
       if(dmgs.length){
         if(!ONE_GROUP[st]){
@@ -260,7 +259,7 @@
       let W = null, over = false, finished = false;
       let done = ()=>{ if(W) W.exit(); hud.remove(); work.remove(); tagEl.remove(); root.classList.remove('working','wide','full'); side.hidden = false; chip.hidden = false; root.querySelector('.gm-hint').hidden = false; renderSetup(); };
       hud.querySelector('.gm-exit').onclick = ()=>done();
-      car.work({part, bodyOnly:true, outward:/^(fender|rear)(_l)?$/.test(part), zoom:lv.zoom||1, clip:window.__clip||CLIP[part.replace(/_l$/,'')]||null, also: part==='door' || part==='door_l' ? ['handle'+(part.endsWith('_l')?'_l':'')] : part==='rdoor' || part==='rdoor_l' ? ['rhandle'+(part.endsWith('_l')?'_l':'')] : []}).then(w=>{
+      car.work({part, outward:/^(fender|rear)(_l)?$/.test(part), zoom:lv.zoom||1, clip:window.__clip||CLIP[part.replace(/_l$/,'')]||null, also: part==='door' || part==='door_l' ? ['handle'+(part.endsWith('_l')?'_l':'')] : part==='rdoor' || part==='rdoor_l' ? ['rhandle'+(part.endsWith('_l')?'_l':'')] : []}).then(w=>{
         if(!w){ LAB.modal('<h2 class="kr">PARTE NON DISPONIBILE</h2><p>Questa parte non si trova su questo veicolo. Scegline un\'altra.</p>', [{label:'OK', fn:done}]); return; }
         W = w; window.__W = w;
         const {ext} = w.frame, scr = [], rnd = (a,b)=>a+Math.random()*(b-a);
@@ -290,7 +289,7 @@
           for(const g of idx){
             const d = g.p.distanceTo(pt);
             if(d<TOL) near = true;
-            if(g.left>0 && d<R){ if(g.st!==strokes){ g.st = strokes; g.dd = 0; } const d1 = Math.min((lv.dec||.22)*eff.speed*k, Math.max(0, .36-g.dd), g.left); g.dd += d1; g.left -= d1; removed += d1; if(g.left<=0){ g.left = 0; layer.setAlpha(g.i, 0); cleared++; } else layer.setAlpha(g.i, .95*g.left); }
+            if(g.left>0 && d<R){ if(g.st!==strokes){ g.st = strokes; g.dd = 0; } const d1 = Math.min((lv.dec||.22)*1.34*eff.speed*k, Math.max(0, .36*1.34-g.dd), g.left); g.dd += d1; g.left -= d1; removed += d1; if(g.left<=0){ g.left = 0; layer.setAlpha(g.i, 0); cleared++; } else layer.setAlpha(g.i, .95*g.left); }
           }
           return near;
         };
@@ -318,18 +317,18 @@
           else if(near){ trail.add(h.point, h.normal, .35, '#aab3bd'); }
           else { wrong++; warnOut('Sei fuori dalla zona da lavorare.'); trail.add(h.point, h.normal, .6, '#c0392b'); }
           const p = cleared/total, pv = p>=GOAL ? 1 : Math.min(.99, removed/total); bar.style.width = (pv*100)+'%'; pct.textContent = Math.round(pv*100)+'%';
-          if(p>=GOAL && !finished){ finished = true; const nx = phase===7 ? 3 : 7; if(nx===7) fineTools(); LAB.errFlash && 0; { const t = LAB.el('div','gm-donetoast','✅ Zona carteggiata! Ora: '+(nx===7?'affina con la carta fine':'pulizia')); root.appendChild(t); setTimeout(()=>t.remove(), 1800); } setTimeout(()=>setPhase(nx), 500); }
+          if(p>=GOAL && !finished){ finished = true; const nx = phase===7 ? 3 : 5; LAB.errFlash && 0; { const t = LAB.el('div','gm-donetoast','✅ Zona carteggiata! Ora: '+(nx===5?'controllo':'pulizia')); root.appendChild(t); setTimeout(()=>t.remove(), 1800); } setTimeout(()=>setPhase(nx), 500); }
         };
         const dn = e=>{ ptrs.add(e.pointerId); if(ptrs.size>1){ down = false; return; } if(mode!=='work' || (phase!==2 && phase!==4 && phase!==7) || e.button!==0) return; work.classList.remove('open'); down = true; last = null; hist = []; strokes++; try{ cv.setPointerCapture(e.pointerId); }catch(_){} e.preventDefault(); move(e); };
         const up = e=>{ if(e) ptrs.delete(e.pointerId); down = false; };
-        LAB.gestures(cv, w, {active:()=>mode==='work', isWork:hit=>!!hit && (phase===4 || ((phase===2||phase===7) && idx.some(g=>g.p.distanceTo(hit.point)<.08))), start:e=>{ ptrs.clear(); dn(e); }, move:e=>move(e), end:e=>up(e)});
-        if(/[?&]facile\b/.test(location.search)) window.__sandSim = ()=>{ if(phase!==2 && phase!==7) return 'phase'+phase; for(const g of idx) for(let k=0;k<30;k++){ strokes++; touch(g.p); } const p = cleared/total; bar.style.width = (p*100)+'%'; pct.textContent = Math.round(p*100)+'%'; if(p>=GOAL && !finished){ finished = true; if(phase===2) fineTools(); setPhase(phase===7 ? 3 : 7); } return p; };
+        LAB.gestures(cv, w, {active:()=>mode==='work', start:e=>{ ptrs.clear(); dn(e); }, move:e=>move(e), end:e=>up(e)});
+        if(/[?&]facile\b/.test(location.search)) window.__sandSim = ()=>{ if(phase!==2 && phase!==7) return 'phase'+phase; for(const g of idx) for(let k=0;k<30;k++){ strokes++; touch(g.p); } const p = cleared/total; bar.style.width = (p*100)+'%'; pct.textContent = Math.round(p*100)+'%'; if(p>=GOAL && !finished){ finished = true; setPhase(phase===7 ? 3 : 5); } return p; };
         cv.addEventListener('contextmenu', e=>e.preventDefault());
         hud.querySelectorAll('.gm-tools button').forEach(b=>b.onclick = ()=>{ mode = b.dataset.m; w.mode(mode);
           hud.querySelectorAll('.gm-tools button').forEach(x=>x.setAttribute('aria-pressed', String(x===b))); });
 
         /* ---- passaggi e scelta degli strumenti (sempre visibili nel pannello a destra) ---- */
-        const ORDER = [0,1,2,7,3], SNAME = {0:'Sgrassa',1:'Strumenti',2:'Carteggia',7:'Affina',3:'Pulizia'};
+        const ORDER = [0,1,2,5,6,7,3], SNAME = {0:'Sgrassa',1:'Strumenti',2:'Carteggia',5:'Controllo',6:'Grana fine',7:'Affina',3:'Pulizia'};
         const tools = {grit:null, sup:null, wet:null};
         /* scelta di sgrassante e panno, prima e dopo la carteggiatura */
         const DEG = (after)=>({q: after ? 'Carteggiatura finita. Quale sgrassante usi per pulire il pezzo?' : 'Quale sgrassante scegli prima di carteggiare?', tip:'Il silicone si toglie solo con prodotti fatti apposta. Vanno bene sia quelli a solvente sia quelli a base acqua.',
@@ -393,7 +392,6 @@
             else { mistakes++; LAB.errFlash(err[0]); f.className = 'gm-fb bad'; f.innerHTML = err.map(esc).join('<br>'); } };
         }
         const nextFine = g=>{ const i = GR_WET.indexOf(g); return GR_WET[Math.min(GR_WET.length-1, (i<0?0:i)+1)]; };
-        function fineTools(){ tools.grit = nextFine(lv.grit); tools.sup = 'mano'; tools.wet = 'wet'; }
         function hudLab(){ const t = panel.querySelector('.gm-cur'); if(t) t.textContent = lab(); }
         function startWipe(n){
           phase = 4; root.classList.remove('wide'); root.classList.add('full'); work.classList.remove('open'); setTimeout(()=>{ if(W) W.refit(); }, 140);
@@ -407,6 +405,8 @@
           { const cur = ORDER.indexOf(n); bar2.innerHTML = ORDER.map((ph,i)=>'<span class="'+(i<cur?'ok':(i===cur?'on':''))+'"><b>'+(i<cur?'✓':i+1)+'</b>'+SNAME[ph]+'</span>').join(''); }
           panel.innerHTML = '';
           if(n===0||n===3){ const after = n===3; tip.innerHTML = '<b>'+(after?'Pulizia finale':'1 · Sgrassa la zona')+'</b><span>'+(after?'Prima si toglie la polvere di carteggiatura, poi si va avanti.':'Grasso e silicone impastano la carta e si infilano nei graffi.')+'</span>'; startWipe(n); }
+          else if(n===5){ tip.innerHTML = '<b>Controllo</b><span>Prima di finire controlla che non restino segni.</span>'; setTimeout(()=>setPhase(6), 900); }
+          else if(n===6){ tip.innerHTML = '<b>Grana fine</b><span>Ora si affina: serve una grana più fine per togliere i segni della carta precedente.</span>'; pick = {}; renderTools(true, true); }
           else if(n===7){ for(const g of idx){ g.left = 1; layer.setAlpha(g.i, .55); } cleared = 0; removed = 0; finished = false; eff.speed = 1; eff.bad = false; eff.why = ''; bar.style.width = '0%'; pct.textContent = '0%'; tip.innerHTML = '<b>Affina</b><span>Ripassa tutta la zona a <b>piccoli cerchi</b> con la carta fine: servono per togliere i segni lasciati dalla grana precedente.</span>'; panel.innerHTML = '<p class="gm-note">Carta P'+tools.grit+' · a umido · tampone morbido. Fai piccoli cerchi e ripassa più volte.</p>'; }
           else if(false){ startWipe(n); }
           else if(n===0||n===3){ const Q = LAB.choiceFix(QUESTIONS[n===0?0:1]);
@@ -419,7 +419,7 @@
           } else if(n===1){
             tip.innerHTML = '<b>2 · Scegli gli strumenti</b><span>Il graffio è '+lv.hint+'.</span>'; pick = {}; renderTools(true);
           } else {
-            tip.innerHTML = '<b>3 · Carteggia</b><span>Fai <b>piccoli cerchi</b> con la carta sulle <b>righe chiare</b> e <b>ripassa più volte</b>: una passata sola non basta. Resta vicino: non consumare vernice sana. Puoi cambiare carta e supporto quando vuoi.<br>Per <b>girare il pezzo</b>: un dito lontano dal graffio. Due dita: zoom e sposta.</span>';
+            tip.innerHTML = '<b>3 · Carteggia</b><span>Fai <b>piccoli cerchi</b> con la carta sulle <b>righe chiare</b> e <b>ripassa più volte</b>: una passata sola non basta. Resta vicino: non consumare vernice sana. Puoi cambiare carta e supporto quando vuoi.</span>';
             renderTools(false); panel.insertAdjacentHTML('afterbegin','<p class="gm-cur"></p>'); hudLab();
           }
         }
