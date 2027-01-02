@@ -24,12 +24,12 @@
   /* confini tra parafango, portiera e fiancata: la Innova li ha così, altre auto possono avere un proprio veicolo.zb */
   let ZB = {fenderF:0.96, doorR:-0.09};
   LAB.zoneBounds = ()=>ZB;
-  LAB.clipFor = part=>{ const b = ZB, y = [0.46,0.95]; if(b.clip && b.clip[part]) return b.clip[part];   // tagli netti dei pezzi (coordinate di riferimento), derivati dai confini dell'auto
+  LAB.clipFor = part=>{ const b = ZB, y = [0.46,0.95]; if(b.drawn) return null; if(b.clip && b.clip[part]) return b.clip[part];   // tagli netti dei pezzi (coordinate di riferimento), derivati dai confini dell'auto
     return part==='door' ? {z:[b.doorR+.04, b.fenderF-.03], y} : part==='rdoor' ? {z:[b.doorR-.76, b.doorR-.04], y} : part==='fender' ? {z:[b.fenderF-.01, b.fenderF+.66], y:[.5,1.05]} : part==='rear' ? {z:[-1.62,-.95], y:[.5,1.05]} : null; };
   /* sagoma di ogni cofano vista dall'alto: punti (pixel di una pianta 900x900, x -1.1..1.1 m, z 0.3..2.5 m) della metà destra,
      dal centro sotto il parabrezza al centro davanti: bordo lungo il vetro, fianchi, giro attorno ai fari, linea dritta tra i fari */
   const HOODS = {
-    'toyota-innova':'450,420 560,417 650,408 737,393 762,432 795,545 796,600 785,660 748,708 690,765 636,806 450,806',
+    'toyota-innova':'450,421 634,405 736,393 773,479 796,560 777,687 732,765 642,814 450,830',
     'audi-a3-sedan':'450,380 525,377 585,371 668,352 735,316 770,272 800,350 803,375 794,520 787,600 797,604 768,668 720,728 660,778 620,796 450,796',
     'black-car':'450,358 590,350 760,330 808,312 835,380 808,450 780,545 720,690 668,795 640,824 450,824',
     'bmw-m3-g80':'450,297 545,292 640,273 710,246 746,215 768,260 776,330 778,500 777,625 779,648 757,694 720,724 680,757 650,772 450,772',
@@ -108,6 +108,79 @@
     ng.setIndex(out); return ng;
   }
 
+  /* pezzi disegnati dall'insegnante (linee gialle) e riportati sulle fughe del modello.
+     side: punti di una vista di lato 1500x600 (muso a sinistra, 300 px = 1 m) */
+  const DRAWN = {'toyota-innova':{side:{
+    bumperF:'38,296 66,303 130,300 185,289 233,340 206,372 190,420 184,480 36,480',
+    fender:'185,289 258,254 292,235 360,206 430,185 456,228 452,300 461,400 473,478 447,478 438,400 420,355 372,325 300,322 250,334 233,340',
+    door:'456,228 470,205 520,196 590,90 800,80 786,212 777,300 771,400 777,478 473,478 461,400 452,300',
+    rdoor:'800,80 1078,82 1124,205 1132,240 1128,325 1094,340 1060,375 1041,420 1031,478 777,478 771,400 777,300 786,212',
+    rear:'1078,82 1092,60 1305,68 1314,100 1402,195 1306,228 1384,262 1284,325 1232,353 1180,342 1115,345 1076,370 1050,405 1033,478 1031,478 1041,420 1060,375 1094,340 1128,325 1132,240 1124,205',
+    bumperR:'1284,325 1384,262 1475,255 1475,480 1296,480 1288,430 1276,390 1258,365 1232,353'}}};
+  const drawnFor = id => { const d = DRAWN[id]; if(!d) return null;
+    const side = Object.entries(d.side).map(([k,str])=>[k, str.split(' ').map(q=>{ const [a,b] = q.split(',').map(Number); return [(750-a)/300, .9+(300-b)/300]; })]);
+    const tests = side.map(([k,P])=>[k, (x,y,z)=>Math.abs(x)>(z<-1.9 ? .655 : .6) && inPoly(P, z, y)]);
+    tests.push(['tailgate', (x,y,z)=>z<-1.75 && Math.abs(x)<=.655 && y>.61 && y<1.66]);
+    tests.push(['bumperF', (x,y,z)=>z>1.9 && Math.abs(x)<=.6 && y<1.02 && y>.12]);
+    tests.push(['bumperR', (x,y,z)=>z<-1.9 && Math.abs(x)<=.655 && y<=.61 && y>.12]);
+    return {tests, at:(x,y,z)=>{ const t = tests.find(q=>q[1](x,y,z)); return t ? t[0] : null; }};
+  };
+
+  /* tergicristalli e specchietto interno: pezzi ben visibili, appoggiati al vetro */
+  function addWindshieldBits(THREE, car, fit){
+    const glass = []; car.traverse(o=>{ if(o.isMesh && o.material.name==='Glass') glass.push(o); });
+    if(!glass.length) return;
+    car.updateMatrixWorld(true);
+    /* copie invisibili del vetro, solo per appoggiarci i pezzi (i limiti salvati nel modello sono sbagliati: si ricalcolano) */
+    const both = new THREE.MeshBasicMaterial({side:THREE.DoubleSide});
+    const targets = glass.map(o=>{ o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); const m = new THREE.Mesh(o.geometry, both); m.matrixAutoUpdate = false; m.matrixWorld.copy(o.matrixWorld); return m; });
+    const ray = new THREE.Raycaster(), V = (x,y,z)=>new THREE.Vector3(x,y,z);
+    const onGlass = (x,z)=>{ ray.set(V(x,3,z), V(0,-1,0)); const h = ray.intersectObjects(targets,false)[0]; return h ? h.point.y : null; };
+    const black = new THREE.MeshStandardMaterial({name:'wiper_black', color:0x0b0b0c, roughness:.55, metalness:.3});
+    const add = (geo, part, mat)=>{ const m = new THREE.Mesh(geo, mat||black); m.name = part; m.userData.fixed = part; car.updateMatrixWorld(true); car.attach(m); return m; };
+    /* vecchie spazzole del modello (sottili, quasi invisibili): si tolgono quelle appoggiate ai vetri, al loro posto quelle che si muovono */
+    const back = (x,y)=>{ ray.set(V(x,y,-4), V(0,0,1)); const h = ray.intersectObjects(targets,false)[0]; return h ? h.point.z : null; };
+    car.traverse(o=>{ if(!o.isMesh || o.material.name==='Glass' || o.material.name==='Paint' || o.userData.fixed) return;
+      const g = o.geometry, P = g.attributes.position, ix = g.index, n = ix ? ix.count : P.count, keep = [], a = V(), b = V(), c = V(); let cut = 0;
+      for(let i=0;i<n;i+=3){ const id = [0,1,2].map(k=>ix ? ix.getX(i+k) : i+k);
+        a.fromBufferAttribute(P,id[0]).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P,id[1]).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P,id[2]).applyMatrix4(o.matrixWorld);
+        a.add(b).add(c).divideScalar(3); let old = false;
+        if(a.z<-1.7 && Math.abs(a.x)<.5 && a.y>1.18 && a.y<1.36){ const z = back(a.x,a.y); old = z!==null && a.z<z-.004 && a.z>z-.09; }
+        else if(a.z>.9 && a.z<1.22 && Math.abs(a.x)<.66 && a.y>.9){ const y = onGlass(a.x,a.z); old = y!==null && a.y>y+.004 && a.y<y+.07; }
+        if(old) cut++; else keep.push(id[0],id[1],id[2]); }
+      if(cut){ const ng = g.clone(); ng.setIndex(keep); o.geometry = ng; } });
+    /* ogni tergicristallo: perno, lunghezza, angolo di corsa. A riposo sta in basso, poi sale come da disegno */
+    const tube = (pts, r)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 8);
+    const wipers = [
+      {part:'wiper', L:.55, path:(d,t)=>{ const x = .06-d*Math.cos(t), z = 1.15-d*Math.sin(t)*.76, y = onGlass(x,z); return y===null ? null : V(x,y+.026,z); }, max:1.45},
+      {part:'wiper', L:.47, path:(d,t)=>{ const x = .58-d*Math.cos(t), z = 1.12-d*Math.sin(t)*.76, y = onGlass(x,z); return y===null ? null : V(x,y+.026,z); }, max:1.45},
+      {part:'rearwiper', L:.40, path:(d,t)=>{ const x = -.03+d*Math.cos(t), y = 1.235+d*Math.sin(t)*.82, z = back(x,y); return z===null ? null : V(x,y,z-.028); }, max:1.55}];
+    wipers.forEach(w=>{
+      const build = t=>{ const pts = (from,to,n)=>{ const P = []; for(let i=0;i<=n;i++){ const p = w.path(w.L*(from+(to-from)*i/n), t); if(p) P.push(p); } return P; };
+        const arm = pts(0,.62,8), blade = pts(.24,1,12); return arm.length>1 && blade.length>1 ? [tube(arm,.009), tube(blade,.017)] : null; };
+      const frames = [build(0)]; if(!frames[0]) return;
+      const meshes = frames[0].map(g=>add(g.clone(), w.part));
+      const pivot = w.path(0,0); if(pivot){ const cap = new THREE.SphereGeometry(.028,10,8); cap.translate(pivot.x,pivot.y,pivot.z); add(cap, w.part); }
+      /* le posizioni intermedie si calcolano la prima volta, nelle coordinate del pezzo */
+      w.pose = k=>{ const i = Math.round(k*18); if(!frames[i]) frames[i] = build(w.max*i/18) || frames[0];
+        car.updateMatrixWorld(true);
+        meshes.forEach((m,j)=>{ const g = frames[i][j].clone(); g.applyMatrix4(m.matrixWorld.clone().invert()); m.geometry = g; }); };
+    });
+    let run = 0, started = null;
+    const move = (part, redraw)=>{ const mine = wipers.filter(w=>w.pose && (!part || w.part===part)); if(!mine.length || run) return;
+      started = null; const step = now=>{ if(started===null) started = now; const t = (now-started)/1500;   // andata e ritorno, due volte
+          const k = t>=2 ? 0 : .5-.5*Math.cos(t*Math.PI*2); mine.forEach(w=>w.pose(k)); redraw(); run = t<2 ? requestAnimationFrame(step) : 0; };
+      run = requestAnimationFrame(step); };
+    car.userData.wipe = move;
+    if(/[?&]facile\b/.test(location.search)){ car.traverse(o=>{ if(o.userData.fixed) (window.__fixed = window.__fixed||[]).push(o); }); window.__wipeMid = ()=>{ wipers.forEach(w=>w.pose && w.pose(.7)); return wipers.filter(w=>w.pose).length; }; }
+    const y = onGlass(0,.62);
+    if(y!==null){
+      const body = new THREE.CapsuleGeometry(.036, .17, 4, 10); body.rotateZ(Math.PI/2); body.scale(1,1,.55); body.translate(0,y-.115,.6); add(body,'imirror');
+      const face = new THREE.PlaneGeometry(.19,.048); face.translate(0,y-.115,.622); add(face,'imirror', new THREE.MeshStandardMaterial({name:'wiper_mirror', color:0x9fb4c8, roughness:.15, metalness:.9}));
+      const stem = new THREE.CylinderGeometry(.009,.009,.1,8); stem.translate(0,y-.055,.6); add(stem,'imirror');
+    }
+  }
+
   function classify(mesh, p){
     const mat = (mesh.material && mesh.material.name) || '';
     const side = p.x>0 ? '_l' : '', ax = Math.abs(p.x);
@@ -167,14 +240,14 @@
     mirror:['Specchietto','m'], glass:['Vetro anteriore','m'], rglass:['Vetro posteriore','m'], quarterglass:['Vetro laterale posteriore','m'],
     fender:['Parafango anteriore','m'], rear:['Parafango posteriore','m'], wheel:['Ruota anteriore','f'], rwheel:['Ruota posteriore','f'],
     headlight:['Faro','m'], taillight:['Fanale','m'], sill:['Sottoporta','m'], pillar:['Montante','m'], trim:['Modanatura','f'],
-    hood:['Cofano'], roof:['Tetto'], windshield:['Parabrezza'], rearwindow:['Lunotto'], bumperF:['Paraurti anteriore'], bumperR:['Paraurti posteriore']
+    hood:['Cofano'], roof:['Tetto'], windshield:['Parabrezza'], rearwindow:['Lunotto'], rearwiper:['Tergilunotto'], tailgate:['Portellone'], wiper:['Tergicristalli'], imirror:['Specchietto interno'], bumperF:['Paraurti anteriore'], bumperR:['Paraurti posteriore']
   };
   /* id di classify + punto (misure di riferimento) -> id con portiera posteriore distinta e lato (_l = sinistro) */
   function heroPart(id, p){
     if(!id) return null;
     let base = id.replace(/_l$/,'');
     if(base==='rear' && p.z>-0.9 && !ZB.twoDoor) base = 'rdoor';   // auto a due porte: dietro la portiera c'è il parafango posteriore
-    else if((base==='glass' || base==='handle') && p.z<0.18) base = 'r'+base;
+    else if((base==='glass' && p.z<0.18) || (base==='handle' && p.z<(ZB.drawn ? -.5 : .18))) base = 'r'+base;
     const h = HERO[base];
     return h ? base+(h[1] && p.x>0 ? '_l' : '') : null;
   }
@@ -304,8 +377,10 @@
     const isLens = mesh => mesh.userData.kind==='glass' && (/light|lamp|lanterna|fanal/i.test((mesh.material.name||'')+' '+(mesh.name||'')) || (veh.lensMaterials||[]).includes(mesh.material.name));
     const kindOf = mesh => isLens(mesh) ? 'light' : mesh.userData.kind;
     const HP = hoodPoly(veh.id);
+    const DR = drawnFor(veh.id); ZB.drawn = !!DR;
     let BUMP = null;   // sagoma di profilo dei paraurti, ricavata dalle ruote
-    const cls = (mesh, p) => { const r = toRef(p); let z = veh.profile==='innova' ? classify(mesh, r) : classifyByKind(kindOf(mesh), r);
+    const cls = (mesh, p) => { if(mesh.userData.fixed) return hero ? mesh.userData.fixed : null;
+      const r = toRef(p); let z = veh.profile==='innova' ? classify(mesh, r) : classifyByKind(kindOf(mesh), r);
       if(HP){ const k = mesh.userData.kind || (mesh.material && mesh.material.name==='Paint' ? 'body' : ''), inside = p.y>HP.minY && inPoly(HP, p.x, p.z);
         if(k==='body' && inside) z = 'hood';
         else if(z==='hood') z = inside ? null : p.z>HP[HP.length>>1][1]-.02 && p.z>1.6 ? 'bumperF' : Math.abs(p.x)>.5 && p.z>1.1 ? 'fender'+(p.x>0 ? '_l' : '') : null; }
@@ -316,9 +391,15 @@
         else if(BUMP.F && BUMP.F(p.y,p.z)) z = 'bumperF'; else if(BUMP.R && BUMP.R(p.y,p.z)) z = 'bumperR';
         else if(z==='bumperF') z = Math.abs(p.x)>.5 ? 'fender'+sd : null;
         else if(z==='bumperR') z = Math.abs(p.x)>.5 ? 'rear'+sd : null; }
+      if(DR && z!=='hood' && z!=='roof' && (k2==='body' || /^bumper/.test(z||''))){
+        const d = p.y<.07 ? null : DR.at(p.x,p.y,p.z);
+        if(d){ if(hero) return HERO[d][1] && p.x>0 ? d+'_l' : d; return (d==='rdoor' ? 'rear' : d)+(/door|fender|rear$/.test(d) && p.x>0 ? '_l' : ''); }
+        if(k2==='body' && /^(door|fender|rear|bumper[FR])/.test(z||'') && Math.abs(p.x)>.6) z = null; }
+      if(DR && p.z<-1.9 && p.y<=.61 && p.y>.3 && kindOf(mesh)!=='glass') return 'bumperR';   // fascia bassa posteriore: tutto il paraurti, è di plastica
       return hero ? heroPart(z, r) : z; };
     const label = id => hero ? heroName(id) : nameOf(id);
     const meshes = []; const owned = []; const own = x => (owned.push(x), x);
+    if(DR) addWindshieldBits(THREE, car, fit);
     car.traverse(o=>{ if(o.isMesh){ o.castShadow = true; meshes.push(o);
       if(!o.geometry.attributes.normal) o.geometry.computeVertexNormals();
       o.userData.kind = VEH.materialKind(o.material.name, o.name, veh.paintMaterials); if((o.userData.kind==='wheel' || o.userData.kind==='body') && /(^|[^a-z])(arch|liner|steer|volante)/i.test((o.material.name||'')+' '+(o.name||''))) o.userData.kind = 'other';
@@ -600,10 +681,13 @@
         return {z:za, R:.34}; });
       const side = (w, s, high, end, nose)=>w && ((y, z)=>{ const d = (z-w.z)*s; if(d < w.R*.45 || Math.hypot(z-w.z, y-w.R) < w.R*1.16) return false;
         return y < w.R*high + (z*s > end-.45 ? w.R*nose : 0); });
-      BUMP = {F:side(wh[0], 1, 1.95, bb.max.z, .6), R:side(wh[1], -1, bb.max.y<1.3 ? 1.95 : Math.min(2.4, bb.max.y*.66/wh[1].R), -bb.min.z, 0)};
+      BUMP = DR ? {} : {F:side(wh[0], 1, 1.95, bb.max.z, .6), R:side(wh[1], -1, bb.max.y<1.3 ? 1.95 : Math.min(2.4, bb.max.y*.66/wh[1].R), -bb.min.z, 0)};
       meshes.forEach(m=>{ if(m.userData.kind!=='body') return; let changed = false;
         [BUMP.F, BUMP.R].forEach(f=>{ if(!f) return; const g = cutField(THREE, m, (x,y,z)=>f(y,z)); if(g){ m.geometry = own(g); changed = true; } });
         if(changed){ m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); } }); }
+    if(DR) meshes.forEach(m=>{ if(m.userData.kind!=='body') return; let changed = false;
+      DR.tests.forEach(([,f])=>{ const g = cutField(THREE, m, f); if(g){ m.geometry = own(g); changed = true; } });
+      if(changed){ m.geometry.computeBoundingBox(); m.geometry.computeBoundingSphere(); } });
     function zoneGeometry(id, off){
       if(gaps[id]) return new THREE.TubeGeometry(gaps[id], 40, 0.012+off, 10);
       const list = triangles()[id]; if(!list) return null;
@@ -890,7 +974,7 @@
     canvas.addEventListener('pointerdown', e=>{ down = e.isPrimary===false ? null : {x:e.clientX, y:e.clientY, t:Date.now()}; });   // due dita = zoom, non selezione
     canvas.addEventListener('pointerup', e=>{
       // tocco del dito: tolleranza ampia, un trascinamento non seleziona per errore
-      if(down && !moved(e) && Date.now()-down.t<600){ const z = zoneAt(e); if(z) pick(z); else if(hero){ highlight(null); say(null); } }
+      if(down && !moved(e) && Date.now()-down.t<600){ const z = zoneAt(e); if(car.userData.wipe && /^(wiper|rearwiper|windshield|rearwindow)$/.test(z||'')) car.userData.wipe(/rear/.test(z) ? 'rearwiper' : 'wiper', draw); if(z) pick(z); else if(hero){ highlight(null); say(null); } }
       down = null;
     });
     canvas.addEventListener('pointercancel', ()=>{ down = null; });
@@ -1117,7 +1201,7 @@
         });
       }
       /* pulizia del pezzo: via i triangoli lunghi e sottili che escono dal bordo (spuntoni) e i pezzetti staccati dal corpo principale */
-      if(!o.whole && o.part!=='hood'){
+      if(!o.whole && o.part!=='hood' && !ZB.drawn){
         const mx = Math.max(size.x,size.y,size.z), LMAX = mx*.09, pa = V(), pb = V(), pc = V(), e1 = V(), e2 = V(), cr = V(), tmpv = V();
         meshesW.forEach(m=>{
           if(!m.userData || m.userData.part!==o.part || (m.userData.kind && m.userData.kind!=='body')) return;
@@ -1146,7 +1230,7 @@
         });
       }
       /* taglio netto: i bordi del pezzo vengono tagliati con piani sui limiti 'robusti' (percentili) del pezzo: niente punte che escono dal bordo */
-      if(!o.whole && !o.clip && !o.context && renderer && !o.noTrim && o.part!=='hood'){
+      if(!o.whole && !o.clip && !o.context && renderer && !o.noTrim && o.part!=='hood' && !ZB.drawn){
         const xs = [], ys = [], zs = [], a1 = V(), b1 = V(), c1 = V(); let nm = 0;
         meshesW.forEach(m=>{
           if(!m.userData || m.userData.part!==o.part || (m.userData.kind && m.userData.kind!=='body')) return;
@@ -1245,7 +1329,7 @@
           remove(){ scene.remove(outer); draw(); } };
         cleanups.push(()=>{ scene.remove(outer); }); return F; };
       /* carteggiatura: si lavora solo sulla carrozzeria verniciata, mai su radiatore, griglie, fari o targa */
-      const onlyBody = o.bodyOnly && meshesW.some(x=>x.userData && x.userData.kind==='body');
+      const onlyBody = o.bodyOnly && !(ZB.drawn && o.part==='bumperR') && meshesW.some(x=>x.userData && x.userData.kind==='body');
       const paintHit = h=>(h && onlyBody && h.object.userData.kind!=='body') ? undefined : h;
       const refit = k=>{ const f2 = Math.max(ext.v*1.12/t, ext.u*1.12/(t*aspect))*(k||o.zoom||1), dn = camera.position.clone().sub(controls.target).normalize();
         controls.target.copy(center); camera.position.copy(center).addScaledVector(dn, Math.max(.8,f2)); controls.update(); draw(); };
