@@ -259,7 +259,7 @@
       let W = null, over = false, finished = false;
       let done = ()=>{ if(W) W.exit(); hud.remove(); work.remove(); tagEl.remove(); root.classList.remove('working','wide','full'); side.hidden = false; chip.hidden = false; root.querySelector('.gm-hint').hidden = false; renderSetup(); };
       hud.querySelector('.gm-exit').onclick = ()=>done();
-      car.work({part, outward:/^(fender|rear)(_l)?$/.test(part), zoom:lv.zoom||1, clip:window.__clip||CLIP[part.replace(/_l$/,'')]||null, also: part==='door' || part==='door_l' ? ['handle'+(part.endsWith('_l')?'_l':'')] : part==='rdoor' || part==='rdoor_l' ? ['rhandle'+(part.endsWith('_l')?'_l':'')] : []}).then(w=>{
+      car.work({part, bodyOnly:true, outward:/^(fender|rear)(_l)?$/.test(part), zoom:lv.zoom||1, clip:window.__clip||CLIP[part.replace(/_l$/,'')]||null, also: part==='door' || part==='door_l' ? ['handle'+(part.endsWith('_l')?'_l':'')] : part==='rdoor' || part==='rdoor_l' ? ['rhandle'+(part.endsWith('_l')?'_l':'')] : []}).then(w=>{
         if(!w){ LAB.modal('<h2 class="kr">PARTE NON DISPONIBILE</h2><p>Questa parte non si trova su questo veicolo. Scegline un\'altra.</p>', [{label:'OK', fn:done}]); return; }
         W = w; window.__W = w;
         const {ext} = w.frame, scr = [], rnd = (a,b)=>a+Math.random()*(b-a);
