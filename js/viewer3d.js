@@ -138,33 +138,56 @@
     const onGlass = (x,z)=>{ ray.set(V(x,3,z), V(0,-1,0)); const h = ray.intersectObjects(targets,false)[0]; return h ? h.point.y : null; };
     const black = new THREE.MeshStandardMaterial({name:'wiper_black', color:0x0b0b0c, roughness:.55, metalness:.3});
     const add = (geo, part, mat)=>{ const m = new THREE.Mesh(geo, mat||black); m.name = part; m.userData.fixed = part; car.updateMatrixWorld(true); car.attach(m); return m; };
-    /* vecchie spazzole del modello (sottili, quasi invisibili): si tolgono quelle appoggiate ai vetri, al loro posto quelle che si muovono */
+    /* tergicristalli veri: sono quelli del modello (davanti 24" e 16", dietro circa 12"), nel loro posto.
+       Si staccano dal resto per colorarli di nero e farli muovere attorno ai loro perni. */
     const back = (x,y)=>{ ray.set(V(x,y,-4), V(0,0,1)); const h = ray.intersectObjects(targets,false)[0]; return h ? h.point.z : null; };
-    car.traverse(o=>{ if(!o.isMesh || o.material.name==='Glass' || o.material.name==='Paint' || o.userData.fixed) return;
-      const g = o.geometry, P = g.attributes.position, ix = g.index, n = ix ? ix.count : P.count, keep = [], a = V(), b = V(), c = V(); let cut = 0;
-      for(let i=0;i<n;i+=3){ const id = [0,1,2].map(k=>ix ? ix.getX(i+k) : i+k);
-        a.fromBufferAttribute(P,id[0]).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P,id[1]).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P,id[2]).applyMatrix4(o.matrixWorld);
-        a.add(b).add(c).divideScalar(3); let old = false;
-        if(a.z<-1.7 && Math.abs(a.x)<.5 && a.y>1.18 && a.y<1.36){ const z = back(a.x,a.y); old = z!==null && a.z<z-.004 && a.z>z-.09; }
-        else if(a.z>.9 && a.z<1.22 && Math.abs(a.x)<.66 && a.y>.9){ const y = onGlass(a.x,a.z); old = y!==null && a.y>y+.004 && a.y<y+.07; }
-        if(old) cut++; else keep.push(id[0],id[1],id[2]); }
-      if(cut){ const ng = g.clone(); ng.setIndex(keep); o.geometry = ng; } });
-    /* ogni tergicristallo: perno, lunghezza, angolo di corsa. A riposo sta in basso, poi sale come da disegno */
-    const tube = (pts, r)=>new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, r, 8);
+    const got = {long:[], short:[], rear:[]};   // ogni voce: [x,y,z] dei vertici, tre per triangolo
+    car.updateMatrixWorld(true);
+    car.traverse(o=>{ if(!o.isMesh || o.userData.fixed) return; const mat = o.material.name||'', front = /shader56$/.test(mat), rear = /shader(7|55)$/.test(mat), thin = /shader7$/.test(mat); if(!front && !rear) return;
+      const g = o.geometry, P = g.attributes.position, ix = g.index, n = ix ? ix.count : P.count, keep = [], tris = [];
+      for(let i=0;i<n;i+=3){ const id = [0,1,2].map(k=>ix ? ix.getX(i+k) : i+k), q = id.map(k=>V().fromBufferAttribute(P,k).applyMatrix4(o.matrixWorld));
+        const c = q[0].clone().add(q[1]).add(q[2]).divideScalar(3);
+        const inside = (x0,x1,y0,y1,z0,z1)=>q.every(v=>v.x>x0 && v.x<x1 && v.y>y0 && v.y<y1 && v.z>z0 && v.z<z1);
+        /* bracci e spazzole, più le gommine (materiale a parte) */
+        if((front && c.z>.95 && c.z<1.35 && c.y>1.08 && c.y<1.3 && c.x>-.68 && c.x<.68) || (thin && inside(-.4,.66,1.2,1.235,1.15,1.22))) tris.push(q);
+        else if(rear && (thin ? inside(.07,.42,1.232,1.258,-2.32,-2.22) : c.z<-2.2 && c.y>1.2 && c.y<1.29 && c.x>-.08 && c.x<.43)) got.rear.push(q);
+        else keep.push(id[0],id[1],id[2]); }
+      if(keep.length===n) return;
+      const ng = g.clone(); ng.setIndex(keep); o.geometry = ng;
+      /* davanti: pezzi staccati tra loro; si assegnano alla spazzola lunga (lato guida) o a quella corta */
+      const par = new Map(), key = p=>Math.round(p.x*150)+','+Math.round(p.y*150)+','+Math.round(p.z*150);
+      const find = k=>{ while(par.get(k)!==k){ par.set(k, par.get(par.get(k))); k = par.get(k); } return k; };
+      tris.forEach(q=>{ const ks = q.map(key); ks.forEach(k=>{ if(!par.has(k)) par.set(k,k); }); ks.slice(1).forEach(k=>par.set(find(k), find(ks[0]))); });
+      const box = new Map(); tris.forEach(q=>{ const r = find(key(q[0])); if(!box.has(r)) box.set(r, new THREE.Box3()); q.forEach(p=>box.get(r).expandByPoint(p)); });
+      tris.forEach(q=>{ const bx = box.get(find(key(q[0]))); got[bx.min.x<-.3 || (bx.min.x<-.02 && bx.max.z<1.255) ? 'long' : 'short'].push(q); }); });
+    /* altezza del vetro davanti (anche un poco sotto il bordo, dove le spazzole riposano) e profondità di quello dietro */
+    const frontY = (x,z)=>{ const y = onGlass(x, Math.min(z,1.17)); return y===null ? null : y-Math.max(0, z-1.17)*.68; };
+    const rearZ = (x,y)=>back(x, Math.max(y,1.25));
+    /* ogni tergicristallo: perno, corsa verso l'alto */
     const wipers = [
-      {part:'wiper', L:.55, path:(d,t)=>{ const x = .06-d*Math.cos(t), z = 1.15-d*Math.sin(t)*.76, y = onGlass(x,z); return y===null ? null : V(x,y+.026,z); }, max:1.45},
-      {part:'wiper', L:.47, path:(d,t)=>{ const x = .58-d*Math.cos(t), z = 1.12-d*Math.sin(t)*.76, y = onGlass(x,z); return y===null ? null : V(x,y+.026,z); }, max:1.45},
-      {part:'rearwiper', L:.40, path:(d,t)=>{ const x = -.03+d*Math.cos(t), y = 1.235+d*Math.sin(t)*.82, z = back(x,y); return z===null ? null : V(x,y,z-.028); }, max:1.55}];
+      {part:'wiper', tris:got.long, px:-.6, ph:1.26, k:.76, max:1.4, front:true},
+      {part:'wiper', tris:got.short, px:-.09, ph:1.26, k:.76, max:1.4, front:true},
+      {part:'rearwiper', tris:got.rear, px:-.01, ph:1.235, k:.82, max:1.45}];
     wipers.forEach(w=>{
-      const build = t=>{ const pts = (from,to,n)=>{ const P = []; for(let i=0;i<=n;i++){ const p = w.path(w.L*(from+(to-from)*i/n), t); if(p) P.push(p); } return P; };
-        const arm = pts(0,.62,8), blade = pts(.24,1,12); return arm.length>1 && blade.length>1 ? [tube(arm,.009), tube(blade,.017)] : null; };
-      const frames = [build(0)]; if(!frames[0]) return;
-      const meshes = frames[0].map(g=>add(g.clone(), w.part));
-      const pivot = w.path(0,0); if(pivot){ const cap = new THREE.SphereGeometry(.028,10,8); cap.translate(pivot.x,pivot.y,pivot.z); add(cap, w.part); }
-      /* le posizioni intermedie si calcolano la prima volta, nelle coordinate del pezzo */
-      w.pose = k=>{ const i = Math.round(k*18); if(!frames[i]) frames[i] = build(w.max*i/18) || frames[0];
+      if(!w.tris.length) return;
+      const rest = w.tris.flat();
+      /* di ogni vertice: posizione sul vetro (dx dal perno, u in salita) e distanza dal vetro */
+      const info = rest.map(p=>{ const u = w.front ? (w.ph-p.z)/w.k : (p.y-w.ph)/w.k, s = w.front ? frontY(p.x,p.z) : rearZ(p.x,p.y);
+        const lift = s===null ? .01 : w.front ? p.y-s : s-p.z; return {dx:p.x-w.px, u, h:Math.max(.008, Math.min(.06, lift))}; });
+      const build = t=>{ const a = [], cs = Math.cos(t), sn = Math.sin(t);
+        info.forEach((v,i)=>{ const x = w.px+v.dx*cs-v.u*sn, u = v.dx*sn+v.u*cs;
+          if(w.front){ const z = w.ph-u*w.k, y = frontY(x,z); a.push(x, y===null ? rest[i].y : y+v.h, z); }
+          else { const y = w.ph+u*w.k, z = rearZ(x,y); a.push(x, y, z===null ? rest[i].z : z-v.h); } });
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(a,3)); g.computeVertexNormals(); return g; };
+      const frames = [build(0)];
+      const mesh = add(frames[0].clone(), w.part, new THREE.MeshStandardMaterial({name:'wiper_black', color:0x0b0b0c, roughness:.5, metalness:.35, side:THREE.DoubleSide}));
+      /* le posizioni intermedie si calcolano la prima volta */
+      w.pose = k=>{ const i = Math.round(k*18); if(!frames[i]) frames[i] = build(w.max*i/18);
         car.updateMatrixWorld(true);
-        meshes.forEach((m,j)=>{ const g = frames[i][j].clone(); g.applyMatrix4(m.matrixWorld.clone().invert()); m.geometry = g; }); };
+        const g = frames[i].clone(); g.applyMatrix4(mesh.matrixWorld.clone().invert());
+        /* si scrive dentro gli stessi dati: così si muovono anche i pezzi già staccati dall'auto */
+        ['position','normal'].forEach(n=>{ const at = mesh.geometry.attributes[n]; at.array.set(g.attributes[n].array); at.needsUpdate = true; });
+        mesh.geometry.computeBoundingSphere(); };
     });
     let run = 0, started = null;
     const move = (part, redraw)=>{ const mine = wipers.filter(w=>w.pose && (!part || w.part===part)); if(!mine.length || run) return;
@@ -187,6 +210,14 @@
     if(/shader7[012]$/.test(mat) || (/shader6[13]$/.test(mat) && p.y<0.72 && ax>0.55))
       return (p.z>0 ? 'wheel' : 'rwheel')+side;
     { const mb = ZB.mirror || {y:[0.95,1.42], z:[0.6,1.25]}; if(ax>0.94 && p.y>mb.y[0] && p.y<mb.y[1] && p.z>mb.z[0] && p.z<mb.z[1]) return 'mirror'+side; }
+    if(mat==='Glass' && ZB.drawn){   // Toyota: limiti misurati sui veri vetri del modello
+      const sideX = .715 - Math.max(0, p.y-1.38)*.4;   // bordo interno dei finestrini laterali, che si stringono verso il tetto
+      if(p.z>.42 && p.z<1.3 && p.y>1.15 && ax<sideX) return 'windshield';
+      if(p.z<-1.9 && p.y>1.15 && ax<.7) return 'rearwindow';
+      if(p.y<=1.15 && p.z>1.5) return p.y>.8 ? 'headlight'+side : null;
+      if(p.y<=1.15 && p.z<-1.9) return 'taillight'+side;
+      return ax>.55 && p.y>1.05 ? (p.z<-0.78 ? 'quarterglass' : 'glass')+side : null;
+    }
     if(mat==='Glass'){
       if(p.z<-1.72 && ax<0.82) return (p.y<1.3 && ax>0.38) ? 'taillight' : 'rearwindow';   // sotto 1.3 e di lato ci sono le lenti dei fari
       if(p.z>0.42 && ax<0.82) return 'windshield';
@@ -1158,7 +1189,9 @@
       scene.updateMatrixWorld(true);
       const box = new THREE.Box3(); keep.forEach(id=>{ if(boxes[id]) box.union(boxes[id]); });
       const center = box.getCenter(V()), size = box.getSize(V());
-      let dir = dirOf(o.view||o.part).clone(); if(!dir.lengthSq()) dir.set(-1,0,0); dir.normalize();
+      let dir = dirOf(o.view||o.part).clone(); if(!dir.lengthSq()) dir.set(-1,0,0);
+      if(ZB.drawn && o.part==='bumperR' && !o.view && !o.context) dir.set(-.75,.22,-.65);   // la vernice è sugli angoli: si guarda di tre quarti
+      dir.normalize();
       const up = Math.abs(dir.y)>.9 ? V(1,0,0) : V(0,1,0);
       const U = V().crossVectors(up, dir).normalize(), W = V().crossVectors(dir, U).normalize();
       const ext = {u:0, v:0};
@@ -1328,8 +1361,8 @@
           ring(c, on){ if(ring){ ring.visible = on!==false; if(c) ring.material.color.set(c); draw(); } },
           remove(){ scene.remove(outer); draw(); } };
         cleanups.push(()=>{ scene.remove(outer); }); return F; };
-      /* carteggiatura: si lavora solo sulla carrozzeria verniciata, mai su radiatore, griglie, fari o targa */
-      const onlyBody = o.bodyOnly && !(ZB.drawn && o.part==='bumperR') && meshesW.some(x=>x.userData && x.userData.kind==='body');
+      /* si lavora solo sulla carrozzeria verniciata, mai su radiatore, griglie, fari, targa o plastica nera dei paraurti */
+      const onlyBody = (o.bodyOnly || (ZB.drawn && !o.context && /^bumper/.test(o.part||''))) && meshesW.some(x=>x.userData && x.userData.kind==='body');
       const paintHit = h=>(h && onlyBody && h.object.userData.kind!=='body') ? undefined : h;
       const refit = k=>{ const f2 = Math.max(ext.v*1.12/t, ext.u*1.12/(t*aspect))*(k||o.zoom||1), dn = camera.position.clone().sub(controls.target).normalize();
         controls.target.copy(center); camera.position.copy(center).addScaledVector(dn, Math.max(.8,f2)); controls.update(); draw(); };

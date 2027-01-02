@@ -269,8 +269,9 @@
         const vis = {u:ext.u*(lv.zoom||1), v:ext.v*(lv.zoom||1)};   // metà della parte visibile
         for(let s=0;s<nScr;s++){
           let best = null;
-          for(let tr=0; tr<60 && !(best && best.hit>=best.n*.97); tr++){
-            const len = rnd(lv.len[0], lv.len[1]), ang = rnd(-.8,.8), cu = rnd(-vis.u*.55, vis.u*.55), cv = rnd(-vis.v*.5, vis.v*.5), bend = rnd(-.2,.2), pts = [], n = Math.floor(len/.003)+1;
+          for(let tr=0; tr<140 && !(best && best.hit>=best.n*(tr<40 ? .97 : .7)); tr++){
+            const wide = tr>=40;   // se al centro non c'è vernice (paraurti posteriore) si cerca ai lati
+            const len = rnd(lv.len[0], lv.len[1]), ang = wide ? rnd(1.25,1.9) : rnd(-.8,.8), cu = wide ? rnd(.7,.98)*vis.u*(Math.random()<.5 ? -1 : 1) : rnd(-vis.u*.55, vis.u*.55), cv = rnd(-vis.v*.5, vis.v*(wide ? .9 : .5)), bend = rnd(-.2,.2), pts = [], n = Math.floor(len/.003)+1;
             let hit = 0;
             for(let k=0;k<n;k++){
               const t = k*.003/len - .5, a = cu + Math.cos(ang)*t*len + Math.sin(ang)*bend*len*t*t*4, b = cv + Math.sin(ang)*t*len - Math.cos(ang)*bend*len*t*t*4;
